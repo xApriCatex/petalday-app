@@ -39,4 +39,4 @@ export const NO_STORE = "Couldn't reach the App Store. Check your connection and
 /** Rule 42a: a copy of the app without the App Store part never unlocks; it says so instead. */
 export const STORE_MISSING = "This copy of Petalday can't reach the App Store, so Pro can't be bought or checked here. Everything free still works.";
 export const CHECK_FAILED = "Couldn't check your Pro purchase on this phone just now. If you bought Pro, tap Restore purchase.";
-export const WAITING = 'Waiting for approval. Pro unlocks as soon as the purchase is approved.';
+export const WAITING = 'Waiting for approval. Pro unlocks as soon as the purchase is approved. If it was declined, tap Restore purchase, then you can ask again.';

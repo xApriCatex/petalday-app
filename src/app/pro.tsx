@@ -6,9 +6,11 @@ import { AccessibilityInfo, View } from 'react-native';
 import { notify } from '@/components/confirm';
 import { Body, Button, Card, H2, Muted, Screen } from '@/components/ui';
 import { buy, FREE_FOREVER, loadPrice, PRO_FEATURES, restore, usePro } from '@/lib/pro';
+import { WAITING } from '@/lib/pro-common';
 
 export default function Pro() {
   const p = usePro();
+  const said = p.error ?? (p.status === 'waiting' ? WAITING : null); // Buy is never greyed out without its reason
   // VoiceOver hears a purchase problem as soon as it appears (rule 41l).
   useEffect(() => { if (p.error) AccessibilityInfo.announceForAccessibility(p.error); }, [p.error]);
   // The price is asked for again every time this screen opens: one that failed at launch, or one Apple has changed.
@@ -50,7 +52,7 @@ export default function Pro() {
           {!p.price && p.product === 'failed' ? <Button label="Try again" kind="quiet" onPress={() => void loadPrice()} hint="Asks the App Store for the price again" /> : null}
           <Button label={p.busy ? 'Waiting for the App Store…' : p.price ? `Get Pro for ${p.price}` : 'Get Petalday Pro'} onPress={() => void buy()} disabled={p.busy || !p.price || p.status === 'waiting'} big
             hint="Opens Apple's purchase sheet" />
-          {p.error ? <Muted accessibilityLiveRegion="polite">{p.error}</Muted> : null}
+          {said ? <Muted accessibilityLiveRegion="polite">{said}</Muted> : null}
         </View>
       ) : null}
 

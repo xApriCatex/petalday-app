@@ -141,3 +141,22 @@ test('no price, no purchase (43bj): a failed price check clears the old price an
   await p.buy();
   expect(mockIap.requestPurchase).toHaveBeenCalledTimes(1);
 });
+
+test('an Ask to Buy wait outlives every check until it is approved, or Restore finds nothing', async () => {
+  const p = load();
+  await p.startPro();
+  await reported()({ ...owned[0], purchaseState: 'pending' });
+  expect(p._state().status).toBe('waiting');
+  await p.refresh(); await p.refresh(); // Apple's sheet closing, then coming back to the app: "not owned" both times
+  expect(p._state()).toMatchObject({ status: 'waiting', error: expect.stringContaining('Waiting for approval') });
+  await p.buy();
+  expect(mockIap.requestPurchase).not.toHaveBeenCalled();
+  expect(await p.restore()).toBe('none'); // declined: Buy works again
+  expect(p._state().status).toBe('free');
+  await p.buy();
+  expect(mockIap.requestPurchase).toHaveBeenCalledTimes(1);
+  await reported()({ ...owned[0], purchaseState: 'pending' });
+  mockIap.getAvailablePurchases.mockImplementation(async () => owned);
+  await p.refresh(); await settle();
+  expect(p.isPro()).toBe(true);
+});

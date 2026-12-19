@@ -7,7 +7,7 @@ import * as db from './db';
 import { blank, type Data, keyOf, type Settings } from './model';
 import { type PicId, PIECES } from './pictures';
 import { isPro, NEEDS_PRO } from './pro';
-import { freeLeft, progressOf } from './year';
+import { freeLeft, progressOf, usedPieces } from './year';
 
 export const SAVE_FAILED = "Couldn't save: there may be no room left on this phone. Nothing was changed. Free up some space and try again.";
 export const READ_FAILED = "Petalday couldn't open your year, so it isn't saving anything in case that overwrites it. Close Petalday fully and open it again.";
@@ -101,11 +101,14 @@ export function colourPiece(pic: PicId, i: number, todayIso: string) {
   if (why === 'pro') throw new Error(NEEDS_PRO.more);
   if (why) throw new Error(NOTHING_WAITING);
   const first = !data.started[pic];
+  // After an older backup was restored, the count goes on from what was really used.
+  const settings = data.settings.used === undefined ? data.settings : { ...data.settings, used: usedPieces(data) + 1 };
   store(() => db.batch(() => {
+    if (settings !== data.settings) db.put('setting', 'used', settings.used);
     if (first) db.put('picture', pic, todayIso);
     db.put('piece', key, todayIso);
   }));
-  commit({ pieces: { ...data.pieces, [key]: todayIso }, ...(first ? { started: { ...data.started, [pic]: todayIso } } : {}) });
+  commit({ settings, pieces: { ...data.pieces, [key]: todayIso }, ...(first ? { started: { ...data.started, [pic]: todayIso } } : {}) });
 }
 
 export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
@@ -114,8 +117,13 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
   commit({ settings: { ...data.settings, [key]: value } });
 }
 
-/** Restoring a backup: everything replaced in one step. */
-export function replaceYear(next: Data) {
+/** Restoring a backup: everything replaced in one step, except that free pieces already used stay used (rule 40j). */
+export function replaceYear(backup: Data) {
+  const settings = { ...backup.settings };
+  delete settings.used;
+  const used = Math.max(usedPieces(data), usedPieces(backup));
+  if (used > Object.keys(backup.pieces).length) settings.used = used;
+  const next: Data = { ...backup, settings };
   store(() => db.replaceAll(next));
   commit(next);
 }

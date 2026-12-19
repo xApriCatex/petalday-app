@@ -50,4 +50,6 @@ export function suggested(done: ReadonlySet<number>): number | null {
   return null;
 }
 
-export const freeLeft = (d: Data) => Math.max(0, FREE_PIECES - Object.keys(d.pieces).length);
+/** Pieces ever coloured, as far as this phone or its backup knows: a restore never makes it smaller. */
+export const usedPieces = (d: Data) => Math.max(d.settings.used ?? 0, Object.keys(d.pieces).length);
+export const freeLeft = (d: Data) => Math.max(0, FREE_PIECES - usedPieces(d));

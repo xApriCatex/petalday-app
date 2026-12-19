@@ -2,7 +2,12 @@
 import { realDay } from './dates';
 import { isPic, PIC_IDS, type PicId, PIECES } from './pictures';
 
-export type Settings = { active: PicId; onboarded: boolean };
+export type Settings = {
+  active: PicId;
+  onboarded: boolean;
+  /** Free pieces used up, kept only when restoring an older backup left fewer pieces than were coloured (rule 40j). */
+  used?: number;
+};
 export type Data = {
   /** The day each picture was started. */
   started: Partial<Record<PicId, string>>;
@@ -42,5 +47,6 @@ export function checkData(raw: Raw): { data: Data; bad: number } {
   const s = obj(raw.settings);
   if (isPic(s.active)) data.settings.active = s.active; else if (s.active !== undefined) bad++;
   if (typeof s.onboarded === 'boolean') data.settings.onboarded = s.onboarded; else if (s.onboarded !== undefined) bad++;
+  if (Number.isSafeInteger(s.used) && (s.used as number) >= 0) data.settings.used = s.used as number; else if (s.used !== undefined) bad++;
   return { data, bad };
 }

@@ -113,7 +113,7 @@ describe('saved data', () => {
   });
   test('a backup comes back the same', () => {
     const d: Data = { ...year(20), settings: { active: 'trellis', onboarded: true } };
-    expect(readBackup(makeBackup(d), addDays(START, 19))).toEqual({ next: d, pieces: 20 });
+    expect(readBackup(makeBackup(d), addDays(START, 19))).toEqual({ next: d, pieces: 20, ahead: false });
   });
   test.each([
     ['not json', 'x{'], ['another app', '{"kind":"other","version":1}'], ['a list', '[]'], ['nothing', 'null'],
@@ -121,9 +121,9 @@ describe('saved data', () => {
   ])('refuses %s', (_, text) => {
     expect(() => readBackup(text)).toThrow("isn't a Petalday backup");
   });
-  test('refuses a backup with days still to come', () => {
-    expect(() => readBackup(makeBackup(year(5)), addDays(START, 2))).toThrow('still in the future');
-    expect(readBackup(makeBackup(year(5)), addDays(START, 3)).pieces).toBe(5); // the other phone may be a time zone ahead
+  test('a backup with days still to come is restored whole, and says so', () => {
+    expect(readBackup(makeBackup(year(5)), addDays(START, 2))).toMatchObject({ pieces: 5, ahead: true });
+    expect(readBackup(makeBackup(year(5)), addDays(START, 3)).ahead).toBe(false); // the other phone may be a time zone ahead
   });
   test('refuses a newer or damaged backup whole', () => {
     expect(() => readBackup(makeBackup(year(1)).replace('"version":1', '"version":2'))).toThrow('newer Petalday');

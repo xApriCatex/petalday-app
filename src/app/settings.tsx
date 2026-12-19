@@ -30,8 +30,8 @@ export default function Settings() {
       if (lost && !(await confirm('Save without them?', `${lost === 1 ? 'One saved item' : `${lost} saved items`} couldn't be read when Petalday opened, so ${lost === 1 ? 'it' : 'they'} won't be in this backup.`, 'Save the rest'))) return;
       const d = getData();
       const text = makeBackup(d);
-      // Read back as Restore would, dates aside, so a backup that couldn't be restored is never handed over.
-      if (readBackup(text, '9999-12-30').pieces !== Object.keys(d.pieces).length) throw new Error('The backup came out incomplete. Try again.');
+      // Read back as Restore would, so a backup that couldn't be restored is never handed over.
+      if (readBackup(text).pieces !== Object.keys(d.pieces).length) throw new Error('The backup came out incomplete. Try again.');
       await shareText(text, backupName(today()), 'application/json');
     }
     catch (e) { notify("Couldn't save the backup", (e as Error).message); }
@@ -42,7 +42,7 @@ export default function Settings() {
       if (text === null) return;
       const r = readBackup(text);
       const ok = await confirm('Replace your pictures?',
-        `The backup has ${pieces(r.pieces)}. It replaces everything here now (${pieces(Object.keys(getData().pieces).length)}).`, 'Restore');
+        `The backup has ${pieces(r.pieces)}. It replaces everything here now (${pieces(Object.keys(getData().pieces).length)}).${r.ahead ? " Some of its days are later than this phone's date. If the date is right, Petalday can move them back afterwards." : ''}`, 'Restore');
       if (ok && attempt(() => replaceYear(r.next), "Couldn't restore")) setFlash(`Restored ${pieces(r.pieces)}.`);
     } catch (e) { notify("Couldn't restore", (e as Error).message); }
   };

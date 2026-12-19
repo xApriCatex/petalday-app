@@ -137,3 +137,36 @@ test('a damaged item is announced at one start only, but a backup always says it
   expect(again.leftOut()).toBe(1);
   expect(Object.keys(again.getData().pieces)).toEqual(['trellis:0']);
 });
+
+const left = (s: Store) => (require('../year') as typeof import('../year')).freeLeft(s.getData());
+
+test('restoring an older backup never gives free pieces back, also after a restart and through another backup', () => {
+  const { makeBackup, readBackup } = require('../backup') as typeof import('../backup');
+  const { s } = fresh();
+  s.colourPiece('trellis', 0, DAY);
+  const early = makeBackup(s.getData());
+  for (let i = 1; i < 12; i++) s.colourPiece('trellis', i, addDays(DAY, i));
+  s.replaceYear(readBackup(early).next);
+  expect(Object.keys(s.getData().pieces)).toHaveLength(1);
+  expect(left(s)).toBe(2);
+  const { s: again } = fresh();
+  expect(left(again)).toBe(2);
+  again.colourPiece('trellis', 1, addDays(DAY, 20));
+  expect(left(again)).toBe(1);
+  again.replaceYear(readBackup(early).next); // the same old file again
+  expect(left(again)).toBe(1);
+  const moved = makeBackup(again.getData());
+  mem = {};
+  const { s: newPhone } = fresh();
+  newPhone.replaceYear(readBackup(moved).next);
+  expect(left(newPhone)).toBe(1);
+  newPhone.colourPiece('trellis', 1, addDays(DAY, 21));
+  expect(newPhone.blockedBy('trellis', addDays(DAY, 22))).toBe('pro');
+});
+
+test('a full backup on a new phone costs nothing extra', () => {
+  const { s } = fresh();
+  s.replaceYear({ started: { trellis: DAY }, pieces: { 'trellis:0': DAY, 'trellis:1': DAY }, settings: { active: 'trellis', onboarded: true } });
+  expect(s.getData().settings).toEqual({ active: 'trellis', onboarded: true });
+  expect(left(s)).toBe(12);
+});

@@ -246,8 +246,9 @@ export async function refresh() {
   if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
   if (state.error === CHECK_FAILED) set({ error: null }); // rule 43ch: Apple answered, so the purchase was checked
   if (yes) return void finishOnceSaved(list, grant());
-  // Ask to Buy declined (or left to lapse): Apple answered "not owned", so the wait is over and Buy works again.
-  if (yes === false && state.status === 'waiting') return set({ status: 'free', error: null });
+  // Ask to Buy: "not owned" is also Apple's answer while the request is still out, and closing Apple's sheet alone
+  // brings us here, so it never ends the wait. Restore purchase or a fresh start does (a request that was declined).
+  if (state.status === 'waiting') return;
   if (yes === false && state.status === 'owned') {
     // Rule 43gm: the paid copy was unreadable until this very check, so one "not owned" is not enough to undo it: the
     // next check decides.

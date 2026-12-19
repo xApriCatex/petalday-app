@@ -9,7 +9,7 @@ export const makeBackup = (d: Data, now = Date.now()) => JSON.stringify({ kind: 
 const NOT_A_BACKUP = "This file isn't a Petalday backup. Choose the file Petalday saved, named like petalday-2027-01-15.json.";
 
 /** Reads a backup, checked whole: a damaged file is refused, never half restored. Nothing is saved here. */
-export function readBackup(text: string, todayIso = today()): { next: Data; pieces: number } {
+export function readBackup(text: string, todayIso = today()): { next: Data; pieces: number; ahead: boolean } {
   let b: Record<string, unknown>;
   try { b = JSON.parse(text); } catch { throw new Error(NOT_A_BACKUP); }
   if (!b || typeof b !== 'object' || b.kind !== BACKUP_KIND || !Number.isInteger(b.version) || (b.version as number) < 1) throw new Error(NOT_A_BACKUP);
@@ -17,8 +17,9 @@ export function readBackup(text: string, todayIso = today()): { next: Data; piec
   for (const k of ['started', 'pieces', 'settings']) if (!b[k] || typeof b[k] !== 'object' || Array.isArray(b[k])) throw new Error(NOT_A_BACKUP);
   const { data, bad } = checkData(b);
   if (bad) throw new Error(`This backup is damaged: ${bad} ${bad === 1 ? 'entry' : 'entries'} in it can't be read. Nothing was changed.`);
-  // A day that hasn't come yet would hold the next piece back until then. One day's grace: the other phone may be a time zone ahead.
+  // Days that haven't come yet (a phone whose date was once ahead) are kept: refusing them would lose the year, and Today
+  // offers to move them back. One day's grace: the other phone may be a time zone ahead.
   const last = addDays(todayIso, 1);
-  if ([...Object.values(data.started), ...Object.values(data.pieces)].some(v => v! > last)) throw new Error("This backup has days that are still in the future. Check this phone's date in its Settings, then restore again. Nothing was changed.");
-  return { next: { ...data, settings: { ...data.settings, onboarded: true } }, pieces: Object.keys(data.pieces).length };
+  const ahead = [...Object.values(data.started), ...Object.values(data.pieces)].some(v => v! > last);
+  return { next: { ...data, settings: { ...data.settings, onboarded: true } }, pieces: Object.keys(data.pieces).length, ahead };
 }
