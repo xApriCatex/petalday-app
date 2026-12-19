@@ -37,6 +37,38 @@ def lines(im,pad=96):
     from b import net
     h,w=im.shape[:2]; y=net(cv2.copyMakeBorder(im,pad,pad,pad,pad,cv2.BORDER_REFLECT_101),round(1600*(max(h,w)+2*pad)/max(h,w))); ky,kx=y.shape[0]/(h+2*pad),y.shape[1]/(w+2*pad)
     return y[round(pad*ky):round((pad+h)*ky),round(pad*kx):round((pad+w)*kx)]
+def pen(m,long=40):
+    """One even pen line along the edge of a mask."""
+    cs,_=cv2.findContours(m.astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE); e=np.zeros(m.shape,np.uint8); cv2.drawContours(e,[c for c in cs if len(c)>long],-1,255,2,cv2.LINE_AA); e[:4]=e[-4:]=0; e[:,:4]=e[:,-4:]=0; return e
+def quilt_pen(big,y,v,g,n,pieces):
+    """A quilt is flat cloth with stitched edges the network keeps losing, so its lines follow the cloth in the photograph: cloth against
+    the plain ground, red against green, and (pieces) one shape against the next. The network draws only what is inside."""
+    q=cv2.cvtColor(cv2.medianBlur(big,7).astype(np.float32)/255,cv2.COLOR_RGB2LAB); G=cv2.resize((g>0).astype(np.uint8),y.shape[::-1],interpolation=cv2.INTER_NEAREST)>0
+    k=(round(y.shape[1]/24)|1); w=cv2.erode(G.astype(np.uint8),np.ones((5,5))).astype(np.float32); near=lambda x:cv2.GaussianBlur(x*w,(0,0),k)/np.maximum(cv2.GaussianBlur(w,(0,0),k),1e-4)      # the ground's own colour round here: the photograph is not lit evenly
+    far=np.linalg.norm((q-np.dstack([near(q[...,c]) for c in range(3)]))*np.float32([.8,1,1]),axis=2); sm=lambda m:cv2.GaussianBlur(m.astype(np.float32),(0,0),2)>.5
+    def tidy(m,a):                                          # no crumbs and no pinholes
+        for flip in (False,True):
+            l,c=label(m^flip,return_num=True,connectivity=1); z=np.bincount(l.ravel(),minlength=c+1); z[0]=1<<30; m=m^(z[l]<a)
+        return m
+    cloth=sm(cv2.resize((g==0).astype(np.float32),y.shape[::-1],interpolation=cv2.INTER_LINEAR)>.5) if pieces else tidy(sm(far>13),220);      # the wreath has pale cloth the photograph barely parts from the ground: its own pieces know it better
+    red=tidy(sm((q[...,1]>(21 if pieces else 14))&cloth),220); edge=pen(cloth); wall=(edge<120).astype(np.uint8)
+    def add(e,gap):
+        f=e.copy(); f[(cv2.distanceTransform(wall,cv2.DIST_L2,5)<gap)|~cloth]=0; l,c=label(f>60,return_num=True); z=np.bincount(l.ravel(),minlength=c+1); keep=(z[l]>=18)&(l>0)      # a line of its own, not the old one again
+        e=np.where((cv2.dilate(keep.astype(np.uint8),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*gap+5,2*gap+5)))>0)&cloth,e,0); np.maximum(edge,e,out=edge); wall[e>120]=0      # and run on to meet it
+    add(pen(red),4)
+    if pieces:
+        z=y.shape[0]/v.shape[0]; e=np.zeros_like(edge)
+        for i in range(n): e=np.maximum(e,pen(cv2.GaussianBlur(cv2.resize(((v==i)&(g==0)).astype(np.float32),y.shape[::-1],interpolation=cv2.INTER_LINEAR),(0,0),2)>.5))
+        add(e,5)
+    V=cv2.resize(v.astype(np.int32),y.shape[::-1],interpolation=cv2.INTER_NEAREST); inner=np.clip((cv2.distanceTransform(wall,cv2.DIST_L2,5)-5)/2,0,1)*cloth; a=np.bincount(V[cloth],minlength=n); full=np.bincount(V[cloth],((1-y)*inner)[cloth],minlength=n)/np.maximum(a,1)
+    ink=(1-y)*inner; thick=cv2.GaussianBlur(ink.astype(np.float32),(0,0),7)/np.maximum(cv2.GaussianBlur(inner.astype(np.float32),(0,0),7),.25); inner=inner*(1-np.clip((cv2.dilate(thick,np.ones((13,13)))-.2)/.04,0,1)) if pieces else inner
+    inner=inner*~(full>BUSY)[V]                               # printed cloth (the urn) is left plain to colour: its print only reads as scribble
+    return np.minimum(1-(1-y)*inner,1-cv2.GaussianBlur(edge,(0,0),.6).astype(np.float32)/255*.82)
+BUSY=.13
+def no_dots(y,g):
+    """A speck of the print floating on the plain ground, joined to nothing, is not part of the drawing."""
+    l,c=label(y<.75,return_num=True); z=np.bincount(l.ravel(),minlength=c+1); G=cv2.resize((g>0).astype(np.uint8),y.shape[::-1],interpolation=cv2.INTER_NEAREST)>0; on=np.bincount(l.ravel(),(~G).ravel(),minlength=c+1)
+    o=(z<420)&(on==0); o[0]=False; y=y.copy(); y[cv2.dilate(o[l].astype(np.uint8),np.ones((9,9)))>0]=1; return y
 def one(job):
     from c7 import GROUND,THR; from c8 import year,load; from common2 import fit
     name,f,b,wipe,near,tone=job; cv2.setNumThreads(2); src=cv2.imread(f'../{f}.jpg')[...,::-1]; h,w=src.shape[:2]; src=src[int(b[1]*h):int(b[3]*h),int(b[0]*w):int(b[2]*w)].copy()
@@ -45,23 +77,7 @@ def one(job):
     v,g,_=year(im,M,near=(GROUND,THR) if near else None,pen=cv2.resize(raw,(im.shape[1],im.shape[0]),interpolation=cv2.INTER_AREA)<.6); H,W=v.shape; n=int(v.max())+1; assert n==365; thin=fatten(v,g>0,n)
     k=min(1,BIG/max(src.shape[:2])); big=cv2.resize(src,(round(W*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG),round(H*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG)),interpolation=cv2.INTER_AREA)
     y=np.clip(cv2.resize(raw,(big.shape[1],big.shape[0]),interpolation=cv2.INTER_CUBIC),0,1)**1.6
-    if name!='trellis':                                     # a quilt is flat cloth shapes with stitched edges the network keeps losing: one even pen line round every shape, the network only for what is inside
-        up=cv2.GaussianBlur(cv2.resize((g==0).astype(np.float32),y.shape[::-1],interpolation=cv2.INTER_LINEAR),(0,0),2); m=(up>.5).astype(np.uint8); cs,_=cv2.findContours(m,cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE)
-        edge=np.zeros(y.shape,np.uint8); cv2.drawContours(edge,[c for c in cs if len(c)>40],-1,255,2,cv2.LINE_AA); wall=m.copy(); z=y.shape[0]/H      # and where one cloth piece meets another
-        for i in range(n):
-            yy,xx=np.where((v==i)&(g==0)); t_,b_,l_,r_=[int(q) for q in(max(0,yy.min()-4),min(H,yy.max()+5),max(0,xx.min()-4),min(W,xx.max()+5))]; s=np.s_[round(t_*z):round(b_*z),round(l_*z):round(r_*z)]
-            q=cv2.GaussianBlur(cv2.resize(((v[t_:b_,l_:r_]==i)&(g[t_:b_,l_:r_]==0)).astype(np.float32),edge[s].shape[::-1],interpolation=cv2.INTER_LINEAR),(0,0),2); cs,_=cv2.findContours((q>.5).astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE)
-            e=np.zeros(q.shape,np.uint8); cv2.drawContours(e,[c for c in cs if len(c)>40],-1,255,2,cv2.LINE_AA); e[cv2.erode(m[s],np.ones((5,5)))==0]=0; edge[s]=np.maximum(edge[s],e); wall[s][e>120]=0
-        red=cv2.GaussianBlur(cv2.morphologyEx((cv2.cvtColor(cv2.medianBlur(big,9).astype(np.float32)/255,cv2.COLOR_RGB2LAB)[...,1]>12).astype(np.uint8),cv2.MORPH_OPEN,np.ones((7,7))).astype(np.float32),(0,0),2)      # and where red cloth meets green inside one piece
-        cs,_=cv2.findContours((red>.5).astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE); e=np.zeros(y.shape,np.uint8); cv2.drawContours(e,[c for c in cs if len(c)>60],-1,255,2,cv2.LINE_AA); e[cv2.distanceTransform(wall,cv2.DIST_L2,5)<6]=0; edge=np.maximum(edge,e); wall[e>120]=0
-        edge[:4]=edge[-4:]=0; edge[:,:4]=edge[:,-4:]=0
-        busy=np.clip((cv2.GaussianBlur((1-y).astype(np.float32),(0,0),9)-.3)/.12,0,1); inner=np.clip((cv2.distanceTransform(wall,cv2.DIST_L2,5)-5)/2,0,1)*(1-.75*busy)     # printed cloth (the urn) is a light texture, not a scribble
-        y=np.minimum(1-(1-y)*inner,1-cv2.GaussianBlur(edge,(0,0),.6).astype(np.float32)/255*.82)
-    if name=='trellis':                                     # the roses' hearts: the network scribbles over their flecks, so the print's own dark flecks are drawn instead
-        q=cv2.cvtColor(cv2.medianBlur(big,5).astype(np.float32)/255,cv2.COLOR_RGB2LAB); o=((q[...,2]>35)&(q[...,0]>55)&(q[...,0]<68)&(q[...,1]>11)&(q[...,1]<33)).astype(np.uint8); e=lambda r:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(r,r))
-        o=cv2.morphologyEx(cv2.morphologyEx(o,cv2.MORPH_OPEN,e(7)),cv2.MORPH_CLOSE,e(31)); l,c=label(o,return_num=True); z=np.bincount(l.ravel()); z[0]=0; o=cv2.GaussianBlur((z[l]>2200).astype(np.float32),(0,0),2)
-        dark=((q[...,1]<13)&(q[...,2]<33)&(o>.5)).astype(np.uint8); cs,_=cv2.findContours(cv2.morphologyEx(dark,cv2.MORPH_OPEN,e(3)),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE); fleck=np.zeros(y.shape,np.uint8)
-        cv2.drawContours(fleck,[c for c in cs if cv2.contourArea(c)>12],-1,255,1,cv2.LINE_AA); y=np.minimum(y*(1-o)+o,1-fleck.astype(np.float32)/255*.8)      # small ringed flecks, as on the stems
+    y=quilt_pen(big,y,v,g,n,name=='wreath') if name!='trellis' else no_dots(y,g)
     ink=np.dstack([np.full(y.shape,58,np.uint8),np.full(y.shape,66,np.uint8),np.full(y.shape,70,np.uint8),((1-y)*255).astype(np.uint8)])      # BGRA: warm ink, see-through paper
     cv2.imwrite(f'{OUT}/{name}.webp',big[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,86]); cv2.imwrite(f'{OUT}/{name}-ink.webp',ink,[cv2.IMWRITE_WEBP_QUALITY,82])
     cv2.imwrite(f'{OUT}/{name}-small.webp',cv2.resize(big,(900,round(900*big.shape[0]/big.shape[1])),interpolation=cv2.INTER_AREA)[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,84])
