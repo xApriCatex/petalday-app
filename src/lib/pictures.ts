@@ -24,7 +24,7 @@ export type Picture = { id: PicId; name: string; by: string; about: string; url:
 
 export const PICTURES: Record<PicId, Picture> = {
   trellis: {
-    id: 'trellis', name: 'Trellis', by: 'William Morris, 1864', w: 940, h: 1200,
+    id: 'trellis', name: 'Trellis', by: 'William Morris, 1864', w: 967, h: 1200,
     about: 'A wallpaper of climbing roses and birds on a garden trellis. The Metropolitan Museum of Art, New York, object 384020.',
     url: 'https://www.metmuseum.org/art/collection/search/384020',
     color: require('../../assets/art/trellis.webp'), ink: require('../../assets/art/trellis-ink.webp'), small: require('../../assets/art/trellis-small.webp'),

@@ -19,7 +19,7 @@ def path(m,ox,oy):
     return d
 # The opening weeks, chosen by eye from tools/pd-pieces.py's sheets: whole birds, leaves, flowers and moths, never two alike
 # in a row. Each is a point inside the piece, so the choice survives a new cut.
-OPENING={"trellis":[[252,1000],[564,555],[306,270],[399,129],[831,544],[867,724],[638,156],[33,724],[635,594],[68,113],[154,404],[554,981],[193,1120],[896,569],[110,602],[645,518],[482,582],[148,990],[284,225],[379,1171],[61,588],[275,330],[241,45],[591,148],[463,406],[625,959],[195,152],[402,533],[785,576]],"wreath":[[1038,22],[146,341],[527,852],[863,730],[1118,881],[1089,887],[757,662],[621,458],[855,1014],[1089,561],[1037,138],[473,659],[384,786],[866,43],[1021,86],[576,433],[903,196],[1072,121],[658,205],[556,94],[801,266],[1026,872],[950,978],[324,40],[1021,742],[894,461]],"roses":[[696,738],[528,59],[445,679],[349,1009],[952,540],[1003,239],[446,492],[699,244],[646,981],[1085,904],[500,441],[451,244],[294,933],[420,827],[749,193],[697,493],[901,369],[253,679]]}
+OPENING={"trellis":[[263,991],[589,526],[320,229],[417,81],[868,515],[906,703],[666,110],[34,703],[663,567],[71,65],[161,369],[579,971],[202,1116],[936,541],[115,575],[674,488],[503,555],[155,981],[297,182],[396,1170],[64,561],[287,291],[617,101],[484,371],[653,948],[204,105],[420,503],[820,548]],"wreath":[[1038,22],[146,341],[527,852],[863,730],[1118,881],[1089,887],[757,662],[621,458],[855,1014],[1089,561],[1037,138],[473,659],[384,786],[866,43],[1021,86],[576,433],[903,196],[1072,121],[658,205],[556,94],[801,266],[1026,872],[950,978],[324,40],[1021,742],[894,461]],"roses":[[696,738],[528,59],[445,679],[349,1009],[952,540],[1003,239],[446,492],[699,244],[646,981],[1085,904],[500,441],[451,244],[294,933],[420,827],[749,193],[697,493],[901,369],[253,679]]}
 def fatten(v,g,n):
     """A strip too thin to rub (plank edges at the picture's side, slivers of petal) joins the piece it touches most; its number goes to half of the biggest piece."""
     from scipy import ndimage as ndi
@@ -32,14 +32,20 @@ def fatten(v,g,n):
         v[m]=np.bincount(v[e]).argmax(); z=np.bincount(v[~g],minlength=n); p=np.argwhere((v==int(z.argmax()))&~g); cv2.setRNGSeed(5)
         _,q,_=cv2.kmeans(p.astype(np.float32),2,None,(3,30,.5),4,cv2.KMEANS_PP_CENTERS); p=p[q.ravel()==1]; v[p[:,0],p[:,1]]=i; done+=1
     return done
+def lines(im,pad=96):
+    """The pen drawing. The network fades near a border, so it is shown a mirrored margin that is cut off again."""
+    from b import net
+    h,w=im.shape[:2]; y=net(cv2.copyMakeBorder(im,pad,pad,pad,pad,cv2.BORDER_REFLECT_101),round(1600*(max(h,w)+2*pad)/max(h,w))); ky,kx=y.shape[0]/(h+2*pad),y.shape[1]/(w+2*pad)
+    return y[round(pad*ky):round((pad+h)*ky),round(pad*kx):round((pad+w)*kx)]
 def one(job):
-    from c7 import GROUND,THR; from c8 import year,load; from b import net; from common2 import fit
+    from c7 import GROUND,THR; from c8 import year,load; from common2 import fit
     name,f,b,wipe,near,tone=job; cv2.setNumThreads(2); src=cv2.imread(f'../{f}.jpg')[...,::-1]; h,w=src.shape[:2]; src=src[int(b[1]*h):int(b[3]*h),int(b[0]*w):int(b[2]*w)].copy()
     im=fit(src,LONG); M=load(name,im.shape[:2]); v,g,_=year(im,M,near=(GROUND,THR) if near else None); H,W=v.shape; n=int(v.max())+1; assert n==365; thin=fatten(v,g>0,n)
     k=min(1,BIG/max(src.shape[:2])); big=cv2.resize(src,(round(W*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG),round(H*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG)),interpolation=cv2.INTER_AREA)
-    y=np.clip(cv2.resize(net(im,1600),(big.shape[1],big.shape[0]),interpolation=cv2.INTER_CUBIC),0,1)**1.6
+    y=np.clip(cv2.resize(lines(im),(big.shape[1],big.shape[0]),interpolation=cv2.INTER_CUBIC),0,1)**1.6
     ink=np.dstack([np.full(y.shape,58,np.uint8),np.full(y.shape,66,np.uint8),np.full(y.shape,70,np.uint8),((1-y)*255).astype(np.uint8)])      # BGRA: warm ink, see-through paper
     cv2.imwrite(f'{OUT}/{name}.webp',big[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,86]); cv2.imwrite(f'{OUT}/{name}-ink.webp',ink,[cv2.IMWRITE_WEBP_QUALITY,82])
+    cv2.imwrite(f'{OUT}/{name}-small.webp',cv2.resize(big,(900,round(900*big.shape[0]/big.shape[1])),interpolation=cv2.INTER_AREA)[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,84])
     ps=[]; rng=np.random.default_rng(7)
     for i in range(n):
         m=(v==i)&(g==0); ys,xs=np.where(m); t,l=ys.min(),xs.min(); d=path(m[t:ys.max()+1,l:xs.max()+1],l,t); dist=cv2.distanceTransform(np.pad(m[t:ys.max()+1,l:xs.max()+1],1).astype(np.uint8),cv2.DIST_L2,3)[1:-1,1:-1]
@@ -63,4 +69,4 @@ def one(job):
 if __name__=='__main__':
     from c7 import J
     with ProcessPoolExecutor(3) as ex:
-        for r in ex.map(one,J): print(r,flush=True)
+        for r in ex.map(one,[j for j in J if len(sys.argv)<2 or j[0] in sys.argv[1:]]): print(r,flush=True)
