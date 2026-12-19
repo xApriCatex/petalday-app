@@ -1,7 +1,7 @@
 """Builds each picture's files from the museum original: <id>.webp (colour), <id>-ink.webp (pen outline), <id>.json (365 pieces).
 
 Run from research/craft-apps/proto with its scripts on the path:  python ../../../petalday/tools/make_art.py
-The pieces are cut by research/craft-apps/proto/c7.py. They are vector outlines in a 1200-long-side space, each with sample points inside it for "how much is coloured".
+The pieces are cut by research/craft-apps/proto/c8.py from the whole things sam.py found (run that first; it needs the graphics card). They are vector outlines in a 1200-long-side space, each with sample points inside it for "how much is coloured".
 """
 import json,sys,os
 import numpy as np,cv2
@@ -33,9 +33,9 @@ def fatten(v,g,n):
         _,q,_=cv2.kmeans(p.astype(np.float32),2,None,(3,30,.5),4,cv2.KMEANS_PP_CENTERS); p=p[q.ravel()==1]; v[p[:,0],p[:,1]]=i; done+=1
     return done
 def one(job):
-    from c7 import year,GROUND,THR; from b import net; from common2 import fit
+    from c7 import GROUND,THR; from c8 import year,load; from b import net; from common2 import fit
     name,f,b,wipe,near,tone=job; cv2.setNumThreads(2); src=cv2.imread(f'../{f}.jpg')[...,::-1]; h,w=src.shape[:2]; src=src[int(b[1]*h):int(b[3]*h),int(b[0]*w):int(b[2]*w)].copy()
-    im=fit(src,LONG); v,g,_=year(im,wipe=wipe,near=(GROUND,THR) if near else None,tone=tone); H,W=v.shape; n=int(v.max())+1; assert n==365; thin=fatten(v,g>0,n)
+    im=fit(src,LONG); M=load(name,im.shape[:2]); v,g,_=year(im,M,near=(GROUND,THR) if near else None); H,W=v.shape; n=int(v.max())+1; assert n==365; thin=fatten(v,g>0,n)
     k=min(1,BIG/max(src.shape[:2])); big=cv2.resize(src,(round(W*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG),round(H*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG)),interpolation=cv2.INTER_AREA)
     y=np.clip(cv2.resize(net(im,1600),(big.shape[1],big.shape[0]),interpolation=cv2.INTER_CUBIC),0,1)**1.6
     ink=np.dstack([np.full(y.shape,58,np.uint8),np.full(y.shape,66,np.uint8),np.full(y.shape,70,np.uint8),((1-y)*255).astype(np.uint8)])      # BGRA: warm ink, see-through paper
