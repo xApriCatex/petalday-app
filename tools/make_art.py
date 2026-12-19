@@ -39,18 +39,19 @@ def lines(im,pad=96):
     return y[round(pad*ky):round((pad+h)*ky),round(pad*kx):round((pad+w)*kx)]
 def pen(m,long=40):
     """One even pen line along the edge of a mask."""
-    cs,_=cv2.findContours(m.astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE); e=np.zeros(m.shape,np.uint8); cv2.drawContours(e,[c for c in cs if len(c)>long],-1,255,2,cv2.LINE_AA); e[:4]=e[-4:]=0; e[:,:4]=e[:,-4:]=0; return e
+    m=cv2.copyMakeBorder(m.astype(np.uint8),9,9,9,9,cv2.BORDER_REPLICATE)      # lines run right off the picture's edge, with no frame drawn along it
+    cs,_=cv2.findContours(m,cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE); e=np.zeros(m.shape,np.uint8); cv2.drawContours(e,[c for c in cs if len(c)>long],-1,255,2,cv2.LINE_AA); return e[9:-9,9:-9].copy()
 def quilt_pen(big,y,v,g,n,pieces):
     """A quilt is flat cloth with stitched edges the network keeps losing, so its lines follow the cloth in the photograph: cloth against
     the plain ground, red against green, and (pieces) one shape against the next. The network draws only what is inside."""
     q=cv2.cvtColor(cv2.medianBlur(big,7).astype(np.float32)/255,cv2.COLOR_RGB2LAB); G=cv2.resize((g>0).astype(np.uint8),y.shape[::-1],interpolation=cv2.INTER_NEAREST)>0
     k=(round(y.shape[1]/24)|1); w=cv2.erode(G.astype(np.uint8),np.ones((5,5))).astype(np.float32); near=lambda x:cv2.GaussianBlur(x*w,(0,0),k)/np.maximum(cv2.GaussianBlur(w,(0,0),k),1e-4)      # the ground's own colour round here: the photograph is not lit evenly
-    far=np.linalg.norm((q-np.dstack([near(q[...,c]) for c in range(3)]))*np.float32([.8,1,1]),axis=2); sm=lambda m:cv2.GaussianBlur(m.astype(np.float32),(0,0),2)>.5
+    far=np.linalg.norm((q-np.dstack([near(q[...,c]) for c in range(3)]))*np.float32([.8,1,1]),axis=2); sm=lambda m,r=2:cv2.GaussianBlur(m.astype(np.float32),(0,0),r)>.5
     def tidy(m,a):                                          # no crumbs and no pinholes
         for flip in (False,True):
             l,c=label(m^flip,return_num=True,connectivity=1); z=np.bincount(l.ravel(),minlength=c+1); z[0]=1<<30; m=m^(z[l]<a)
         return m
-    cloth=sm(cv2.resize((g==0).astype(np.float32),y.shape[::-1],interpolation=cv2.INTER_LINEAR)>.5) if pieces else tidy(sm(far>13),220);      # the wreath has pale cloth the photograph barely parts from the ground: its own pieces know it better
+    cloth=sm(cv2.resize((g==0).astype(np.float32),y.shape[::-1],interpolation=cv2.INTER_LINEAR)>.5) if pieces else tidy(sm(far>19,1.3),160);      # the wreath has pale cloth the photograph barely parts from the ground: its own pieces know it better
     red=tidy(sm((q[...,1]>(21 if pieces else 14))&cloth),220); edge=pen(cloth); wall=(edge<120).astype(np.uint8)
     def add(e,gap):
         f=e.copy(); f[(cv2.distanceTransform(wall,cv2.DIST_L2,5)<gap)|~cloth]=0; l,c=label(f>60,return_num=True); z=np.bincount(l.ravel(),minlength=c+1); keep=(z[l]>=18)&(l>0)      # a line of its own, not the old one again
@@ -62,13 +63,15 @@ def quilt_pen(big,y,v,g,n,pieces):
         add(e,5)
     V=cv2.resize(v.astype(np.int32),y.shape[::-1],interpolation=cv2.INTER_NEAREST); inner=np.clip((cv2.distanceTransform(wall,cv2.DIST_L2,5)-5)/2,0,1)*cloth; a=np.bincount(V[cloth],minlength=n); full=np.bincount(V[cloth],((1-y)*inner)[cloth],minlength=n)/np.maximum(a,1)
     ink=(1-y)*inner; thick=cv2.GaussianBlur(ink.astype(np.float32),(0,0),7)/np.maximum(cv2.GaussianBlur(inner.astype(np.float32),(0,0),7),.25); inner=inner*(1-np.clip((cv2.dilate(thick,np.ones((13,13)))-.2)/.04,0,1)) if pieces else inner
+    if not pieces: inner=inner*(cv2.erode(red.astype(np.uint8),np.ones((9,9)))>0)      # leaves and stems are plain shapes: inside them the network leaves only scratches
+    else: full[[int(v[int(fy*v.shape[0]),int(fx*v.shape[1])]) for fx,fy in PLAIN]]=1
     inner=inner*~(full>BUSY)[V]                               # printed cloth (the urn) is left plain to colour: its print only reads as scribble
     return np.minimum(1-(1-y)*inner,1-cv2.GaussianBlur(edge,(0,0),.6).astype(np.float32)/255*.82)
-BUSY=.13
+BUSY=.13; PLAIN=[(.5,.636),(.49,.5)]      # two small printed cloths in the wreath picture that stay under the limit
 def no_dots(y,g):
     """A speck of the print floating on the plain ground, joined to nothing, is not part of the drawing."""
     l,c=label(y<.75,return_num=True); z=np.bincount(l.ravel(),minlength=c+1); G=cv2.resize((g>0).astype(np.uint8),y.shape[::-1],interpolation=cv2.INTER_NEAREST)>0; on=np.bincount(l.ravel(),(~G).ravel(),minlength=c+1)
-    o=(z<420)&(on==0); o[0]=False; y=y.copy(); y[cv2.dilate(o[l].astype(np.uint8),np.ones((9,9)))>0]=1; return y
+    o=(z<420)&(on==0); o[0]=False; y=y.copy(); y[(cv2.dilate(o[l].astype(np.uint8),np.ones((9,9)))>0)&~(cv2.dilate(((l>0)&~o[l]).astype(np.uint8),np.ones((7,7)))>0)]=1; return y      # without biting into a neighbour
 def one(job):
     from c7 import GROUND,THR; from c8 import year,load; from common2 import fit
     name,f,b,wipe,near,tone=job; cv2.setNumThreads(2); src=cv2.imread(f'../{f}.jpg')[...,::-1]; h,w=src.shape[:2]; src=src[int(b[1]*h):int(b[3]*h),int(b[0]*w):int(b[2]*w)].copy()
