@@ -57,3 +57,6 @@ BUILT-FROM.txt
 
 # the web preview's drawing engine (copied from node_modules/canvaskit-wasm/bin/full)
 public/canvaskit.wasm
+
+# look.py inspection crops
+*_views/
