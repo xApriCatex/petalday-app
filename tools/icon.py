@@ -81,18 +81,15 @@ def make(layers, leaves, ground, gap, size, blank):
     k = N * size / np.ptp(every, axis=0).max()
     to = lambda c: np.int32(np.round(((c - mid) * k + N / 2) * 16))
     pts = lambda m: to(outline(m))
-    for i, m in enumerate(leaves):
-        if i != blank:
-            cv2.fillPoly(im, [to(cut(m))], INK['green'], cv2.LINE_AA, 4)
-    if blank >= 0:                                        # the leaf without the part under the flower, so its outline closes
-        a = cv2.fillPoly(np.zeros((N, N), np.uint8), [to(cut(leaves[blank]))], 255, cv2.LINE_8, 4)
+    for i, m in enumerate(leaves):                        # every leaf has the same pen line; each without the part under the flower, so it closes
+        a = cv2.fillPoly(np.zeros((N, N), np.uint8), [to(cut(m))], 255, cv2.LINE_8, 4)
         f = cv2.fillPoly(np.zeros((N, N), np.uint8), [pts(layers[0])], 255, cv2.LINE_8, 4)
-        a[cv2.dilate(f, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * gap + 31, 2 * gap + 31))) > 0] = 0
+        a[cv2.dilate(f, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))) > 0] = 0
         c = max(cv2.findContours(a, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=cv2.contourArea)
-        cv2.fillPoly(im, [c], INK['paper'])
+        cv2.fillPoly(im, [c], INK['paper' if i == blank else 'green'])
         cv2.polylines(im, [c], True, INK['line'], 30, cv2.LINE_AA)
     w = pts(layers[0])
-    cv2.polylines(im, [w], True, ground, gap * 2, cv2.LINE_AA, 4)
+    cv2.polylines(im, [w], True, INK['line'], 44, cv2.LINE_AA, 4)
     for m, c in zip(layers, ('red', 'pink', 'brown', 'pink', 'paper')):
         cv2.fillPoly(im, [pts(m)], INK[c], cv2.LINE_AA, 4)
     return cv2.resize(im, (1024, 1024), interpolation=cv2.INTER_AREA)

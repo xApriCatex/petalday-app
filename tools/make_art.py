@@ -14,7 +14,7 @@ def path(m,ox,oy):
     cs,_=cv2.findContours((up>.42).astype(np.uint8),cv2.RETR_CCOMP,cv2.CHAIN_APPROX_NONE); d=''
     for c in cs:
         if cv2.contourArea(c)<40: continue
-        q=cv2.approxPolyDP(c,1.2,True)[:,0]/4-4+[ox,oy]
+        q=cv2.approxPolyDP(c,.8,True)[:,0]/4-4+[ox,oy]
         if len(q)>2: d+='M'+'L'.join(f'{x:.1f} {y:.1f}' for x,y in q)+'Z'
     return d
 # The opening weeks, chosen by eye from tools/pd-pieces.py's sheets: whole birds, leaves, flowers and moths, never two alike
@@ -45,8 +45,12 @@ def one(job):
     y=np.clip(cv2.resize(raw,(big.shape[1],big.shape[0]),interpolation=cv2.INTER_CUBIC),0,1)**1.6
     # where the network left a shape's edge undrawn (pale cloth on pale cloth), the shape's own outline is drawn in, softly
     up=cv2.GaussianBlur(cv2.resize((g==0).astype(np.float32),y.shape[::-1],interpolation=cv2.INTER_LINEAR),(0,0),3); cs,_=cv2.findContours((up>.5).astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE)
-    edge=np.zeros(y.shape,np.uint8); cv2.drawContours(edge,[c for c in cs if len(c)>60],-1,255,3,cv2.LINE_AA); edge[:6]=edge[-6:]=0; edge[:,:6]=edge[:,-6:]=0
-    drawn=cv2.GaussianBlur((cv2.dilate(1-y,np.ones((17,17)))>.4).astype(np.float32),(0,0),6); y=np.minimum(y,1-cv2.GaussianBlur(edge,(0,0),1).astype(np.float32)/255*.75*np.clip(1-drawn*1.6,0,1))
+    edge=np.zeros(y.shape,np.uint8); cv2.drawContours(edge,[c for c in cs if len(c)>60],-1,255,2,cv2.LINE_AA); edge[:6]=edge[-6:]=0; edge[:,:6]=edge[:,-6:]=0
+    drawn=cv2.GaussianBlur((cv2.dilate(1-y,np.ones((9,9)))>.35).astype(np.float32),(0,0),1.5); y=np.minimum(y,1-cv2.GaussianBlur(edge,(0,0),.7).astype(np.float32)/255*.85*(1-drawn))
+    if name=='trellis':                                     # the roses' hearts: the network scribbles over their flecks, so the print's own dark flecks are drawn instead
+        q=cv2.cvtColor(cv2.medianBlur(big,5).astype(np.float32)/255,cv2.COLOR_RGB2LAB); o=((q[...,2]>35)&(q[...,0]>55)&(q[...,0]<68)&(q[...,1]>11)&(q[...,1]<33)).astype(np.uint8); e=lambda r:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(r,r))
+        o=cv2.morphologyEx(cv2.morphologyEx(o,cv2.MORPH_OPEN,e(7)),cv2.MORPH_CLOSE,e(31)); l,c=label(o,return_num=True); z=np.bincount(l.ravel()); z[0]=0; o=cv2.GaussianBlur((z[l]>2200).astype(np.float32),(0,0),2)
+        dark=np.clip((17-q[...,1])/7,0,1)*np.clip((36-q[...,2])/6,0,1); y=y*(1-o)+(1-.8*dark)*o
     ink=np.dstack([np.full(y.shape,58,np.uint8),np.full(y.shape,66,np.uint8),np.full(y.shape,70,np.uint8),((1-y)*255).astype(np.uint8)])      # BGRA: warm ink, see-through paper
     cv2.imwrite(f'{OUT}/{name}.webp',big[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,86]); cv2.imwrite(f'{OUT}/{name}-ink.webp',ink,[cv2.IMWRITE_WEBP_QUALITY,82])
     cv2.imwrite(f'{OUT}/{name}-small.webp',cv2.resize(big,(900,round(900*big.shape[0]/big.shape[1])),interpolation=cv2.INTER_AREA)[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,84])
