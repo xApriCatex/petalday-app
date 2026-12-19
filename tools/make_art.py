@@ -40,9 +40,13 @@ def lines(im,pad=96):
 def one(job):
     from c7 import GROUND,THR; from c8 import year,load; from common2 import fit
     name,f,b,wipe,near,tone=job; cv2.setNumThreads(2); src=cv2.imread(f'../{f}.jpg')[...,::-1]; h,w=src.shape[:2]; src=src[int(b[1]*h):int(b[3]*h),int(b[0]*w):int(b[2]*w)].copy()
-    im=fit(src,LONG); M=load(name,im.shape[:2]); v,g,_=year(im,M,near=(GROUND,THR) if near else None); H,W=v.shape; n=int(v.max())+1; assert n==365; thin=fatten(v,g>0,n)
+    im=fit(src,LONG); M=load(name,im.shape[:2]); raw=lines(im); v,g,_=year(im,M,near=(GROUND,THR) if near else None,pen=cv2.resize(raw,(im.shape[1],im.shape[0]),interpolation=cv2.INTER_AREA)<.6); H,W=v.shape; n=int(v.max())+1; assert n==365; thin=fatten(v,g>0,n)
     k=min(1,BIG/max(src.shape[:2])); big=cv2.resize(src,(round(W*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG),round(H*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG)),interpolation=cv2.INTER_AREA)
-    y=np.clip(cv2.resize(lines(im),(big.shape[1],big.shape[0]),interpolation=cv2.INTER_CUBIC),0,1)**1.6
+    y=np.clip(cv2.resize(raw,(big.shape[1],big.shape[0]),interpolation=cv2.INTER_CUBIC),0,1)**1.6
+    # where the network left a shape's edge undrawn (pale cloth on pale cloth), the shape's own outline is drawn in, softly
+    up=cv2.GaussianBlur(cv2.resize((g==0).astype(np.float32),y.shape[::-1],interpolation=cv2.INTER_LINEAR),(0,0),3); cs,_=cv2.findContours((up>.5).astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE)
+    edge=np.zeros(y.shape,np.uint8); cv2.drawContours(edge,[c for c in cs if len(c)>60],-1,255,3,cv2.LINE_AA); edge[:6]=edge[-6:]=0; edge[:,:6]=edge[:,-6:]=0
+    drawn=cv2.GaussianBlur((cv2.dilate(1-y,np.ones((17,17)))>.4).astype(np.float32),(0,0),6); y=np.minimum(y,1-cv2.GaussianBlur(edge,(0,0),1).astype(np.float32)/255*.75*np.clip(1-drawn*1.6,0,1))
     ink=np.dstack([np.full(y.shape,58,np.uint8),np.full(y.shape,66,np.uint8),np.full(y.shape,70,np.uint8),((1-y)*255).astype(np.uint8)])      # BGRA: warm ink, see-through paper
     cv2.imwrite(f'{OUT}/{name}.webp',big[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,86]); cv2.imwrite(f'{OUT}/{name}-ink.webp',ink,[cv2.IMWRITE_WEBP_QUALITY,82])
     cv2.imwrite(f'{OUT}/{name}-small.webp',cv2.resize(big,(900,round(900*big.shape[0]/big.shape[1])),interpolation=cv2.INTER_AREA)[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,84])

@@ -30,8 +30,8 @@ export default function Pictures() {
             <View style={mount}>
               <Image source={x.small} style={{ width, height: Math.round((width * x.h) / x.w) }} accessible accessibilityRole="image" accessibilityLabel={`${x.name}, finished`} />
             </View>
-            <Body>{p.count ? `${p.count} of ${PIECES} coloured` : 'Not started'}</Body>
-            <Button label={on ? 'This is your picture now' : `Colour ${x.name}`} disabled={on} onPress={() => { if (attempt(() => setSetting('active', id))) router.dismissTo('/'); }} />
+            <Body>{`${p.count ? `${p.count} of ${PIECES} coloured` : 'Not started'}${on ? '. This is your picture now.' : ''}`}</Body>
+            {!on && <Button label={`Colour ${x.name}`} onPress={() => { if (attempt(() => setSetting('active', id))) router.dismissTo('/'); }} />}
             <Muted>{x.about} Marked public domain by the museum, which has no part in this app.</Muted>
             <Button label="See the original" kind="quiet" hint="Opens the museum's page in your browser"
               onPress={() => { Linking.openURL(x.url).catch(() => notify("Couldn't open the page", x.url)); }} />
