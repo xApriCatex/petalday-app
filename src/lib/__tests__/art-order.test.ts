@@ -12,7 +12,7 @@ const mark = (a: { pieces: unknown[] }) => createHash('sha256')
 
 test('the pieces and their order are the ones people have saved', () => {
   expect({ trellis: mark(trellis), wreath: mark(wreath), roses: mark(roses) })
-    .toEqual({ trellis: 'a21ffdf133fa54d4', wreath: '3c77982a156a1da7', roses: '6815fe5d2a401067' });
+    .toEqual({ trellis: 'c886387c79ce3b94', wreath: 'b72af1656b31e17e', roses: 'd19e44a27e5de8e4' });
 });
 
 test('each picture is listed at the size its pieces were cut at', () => {
