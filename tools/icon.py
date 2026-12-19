@@ -33,8 +33,16 @@ def make(x, y, r, rose, paper):
     q = lab[m > 0]
     cv2.setRNGSeed(3)
     _, _, inks = cv2.kmeans(q[::9].copy(), 5, None, (3, 60, .1), 5, cv2.KMEANS_PP_CENTERS)
-    votes = np.stack([cv2.GaussianBlur((np.linalg.norm(lab - c, axis=2) == np.linalg.norm(lab[..., None, :] - inks, axis=3).min(2)).astype(np.float32), (0, 0), 7) for c in inks])
+    votes = np.stack([cv2.GaussianBlur((np.linalg.norm(lab - c, axis=2) == np.linalg.norm(lab[..., None, :] - inks, axis=3).min(2)).astype(np.float32), (0, 0), 13) for c in inks])
     flat = votes.argmax(0)
+    # flecks too small to read on a phone's home screen go to the ink around them
+    for c in range(5):
+        n, lb, st, _ = cv2.connectedComponentsWithStats((flat == c).astype(np.uint8))
+        for j in range(1, n):
+            if st[j, 4] < 5200:
+                w = lb == j
+                near_ = cv2.dilate(w.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool) & ~w
+                flat[w] = np.bincount(flat[near_]).argmax()
     inks[:, 1:] *= 1.16  # a century and a half of fading, part undone
     rgb = cv2.cvtColor(inks[None].astype(np.float32), cv2.COLOR_LAB2RGB)[0].clip(0, 1) * 255
     dark = rgb[inks[:, 0].argmin()] * .62
@@ -42,8 +50,10 @@ def make(x, y, r, rose, paper):
     out = rgb[flat]
     e = cv2.morphologyEx(m, cv2.MORPH_GRADIENT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))) > 0
     out[m == 0] = paper
+    ring = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (95, 95))) > 0
+    out[ring & (m == 0)] = (249, 246, 238)  # a cut-paper edge, so the dark line shows on the blue
     out[e] = dark
-    ys, xs = np.where((m > 0) | e)
+    ys, xs = np.where(ring)
     s = 2048 * .86 / max(np.ptp(xs), np.ptp(ys))
     M = np.float32([[s, 0, 1024 - s * (xs.min() + xs.max()) / 2], [0, s, 1024 - s * (ys.min() + ys.max()) / 2]])
     out = cv2.warpAffine(out.astype(np.float32), M, (2048, 2048), flags=cv2.INTER_LINEAR, borderValue=tuple(map(float, paper)))

@@ -10,16 +10,16 @@ from skimage.measure import label
 sys.path.insert(0,os.getcwd())
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets','art'); LONG=1200; BIG=2400
 def path(m,ox,oy):
-    up=cv2.GaussianBlur(cv2.resize(np.pad(m,2).astype(np.float32),None,fx=4,fy=4,interpolation=cv2.INTER_LINEAR),(0,0),2.2)
+    up=cv2.GaussianBlur(cv2.resize(np.pad(m,4).astype(np.float32),None,fx=4,fy=4,interpolation=cv2.INTER_LINEAR),(0,0),6)
     cs,_=cv2.findContours((up>.42).astype(np.uint8),cv2.RETR_CCOMP,cv2.CHAIN_APPROX_NONE); d=''
     for c in cs:
         if cv2.contourArea(c)<40: continue
-        q=cv2.approxPolyDP(c,1.5,True)[:,0]/4-2+[ox,oy]
+        q=cv2.approxPolyDP(c,1.2,True)[:,0]/4-4+[ox,oy]
         if len(q)>2: d+='M'+'L'.join(f'{x:.1f} {y:.1f}' for x,y in q)+'Z'
     return d
 # The opening weeks, chosen by eye from tools/pd-pieces.py's sheets: whole birds, leaves, flowers and moths, never two alike
 # in a row. Each is a point inside the piece, so the choice survives a new cut.
-OPENING={"trellis":[[252,1000],[564,555],[306,270],[399,129],[831,544],[867,724],[638,156],[33,724],[635,594],[68,113],[154,404],[554,981],[321,719],[193,1120],[896,569],[110,602],[645,518],[482,582],[148,990],[284,225],[379,1171],[61,588],[275,330],[241,45],[591,148],[463,406],[625,959],[195,152],[402,533],[785,576]],"wreath":[[1038,22],[146,341],[527,852],[863,730],[1118,881],[1089,887],[757,662],[621,458],[855,1014],[1089,561],[1037,138],[473,659],[384,786],[866,43],[1021,86],[576,433],[903,196],[1072,121],[658,205],[556,94],[801,266],[1026,872],[950,978],[324,40],[1021,742],[894,461]],"roses":[[445,679],[528,70],[696,737],[336,1005],[635,524],[500,441],[117,152],[1003,240],[757,1087],[356,403],[749,193],[779,104],[889,543],[446,492],[1103,898],[441,927],[334,896],[650,1030],[697,493],[287,851],[699,245],[415,836]]}
+OPENING={"trellis":[[252,1000],[564,555],[306,270],[399,129],[831,544],[867,724],[638,156],[33,724],[635,594],[68,113],[154,404],[554,981],[193,1120],[896,569],[110,602],[645,518],[482,582],[148,990],[284,225],[379,1171],[61,588],[275,330],[241,45],[591,148],[463,406],[625,959],[195,152],[402,533],[785,576]],"wreath":[[1038,22],[146,341],[527,852],[863,730],[1118,881],[1089,887],[757,662],[621,458],[855,1014],[1089,561],[1037,138],[473,659],[384,786],[866,43],[1021,86],[576,433],[903,196],[1072,121],[658,205],[556,94],[801,266],[1026,872],[950,978],[324,40],[1021,742],[894,461]],"roses":[[696,738],[528,59],[445,679],[349,1009],[952,540],[1003,239],[446,492],[699,244],[646,981],[1085,904],[500,441],[451,244],[294,933],[420,827],[749,193],[697,493],[901,369],[253,679]]}
 def fatten(v,g,n):
     """A strip too thin to rub (plank edges at the picture's side, slivers of petal) joins the piece it touches most; its number goes to half of the biggest piece."""
     from scipy import ndimage as ndi
@@ -56,7 +56,7 @@ def one(job):
         order.append(cur); left.discard(cur)
         if not left: break
         if len(order)<len(first): cur=first[len(order)]; continue
-        pool=[i for i in sorted(left) if place[i]<90+len(order)] or sorted(left); cand=rng.choice(pool,min(12,len(pool)),replace=False); cur=int(max(cand,key=lambda i:min(1,np.hypot(ps[i]['c'][0]-ps[cur]['c'][0],ps[i]['c'][1]-ps[cur]['c'][1])/350)+min(min(1,np.linalg.norm(rgb[i]-rgb[j])/120) for j in order[-2:])))
+        pool=[i for i in sorted(left) if place[i]<90+len(order)] or sorted(left); cand=rng.choice(pool,min(12,len(pool)),replace=False); cur=int(max(cand,key=lambda i:min(1,np.hypot(ps[i]['c'][0]-ps[cur]['c'][0],ps[i]['c'][1]-ps[cur]['c'][1])/350)+min(min(1,np.linalg.norm(rgb[i]-rgb[j])/120) for j in order[-2:])+.7*min(min(1,abs(np.log(ps[i]['a']/ps[j]['a']))) for j in order[-3:])))
     out=dict(w=W,h=H,ground='#%02x%02x%02x'%tuple(np.median(im[g>0],0).astype(int)),pieces=[ps[i] for i in order]); open(f'{OUT}/{name}.json','w').write(json.dumps(out,separators=(',',':')))
     missing=sum(not p['d'] for p in ps); sz=[os.path.getsize(f'{OUT}/{name}{e}')//1024 for e in('.webp','-ink.webp','.json')]
     return f"{name} {W}x{H} colour {big.shape[1]}x{big.shape[0]} pieces {n} without outline {missing} fewest samples {min(len(p['s']) for p in ps)} thin ones joined {thin}, opening {len(first)}, smallest {min(p['a'] for p in ps)} px, KB {sz}"
