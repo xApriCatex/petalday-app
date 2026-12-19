@@ -7,6 +7,7 @@ import { AccessibilityInfo, type LayoutChangeEvent, ScrollView, StyleSheet, View
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Easing, useDerivedValue, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { attempt } from '@/components/attempt';
 import { pathsOf, Scene, useLayers } from '@/components/painting';
@@ -59,7 +60,7 @@ function OnePiece({ pic, i, done, waiting, next, needsPro, onNext }: {
   const piece = art.pieces[i];
   const path = pathsOf(pic)[i];
   // This piece stays out of the coloured layer while it is on screen, so its last gaps close gently, not at once.
-  const others = useMemo(() => (done.size >= PIECES ? done : new Set([...done].filter(x => x !== i))), [done, i]);
+  const others = useMemo(() => new Set([...done].filter(x => x !== i)), [done, i]);
   const layers = useLayers(pic, others);
   const drawn = !!layers.color && !!layers.ink;
   const [arrived, setArrived] = useState(false); // the picture has finished moving in
@@ -86,9 +87,8 @@ function OnePiece({ pic, i, done, waiting, next, needsPro, onNext }: {
   const ready = box.w > 0;
   useEffect(() => {
     if (!ready || !drawn) return;
-    move.set(withDelay(250, withTiming(1, { duration: 800, easing: Easing.inOut(Easing.cubic) })));
-    const t = setTimeout(() => setArrived(true), 1060);
-    return () => clearTimeout(t);
+    const there = () => setArrived(true);
+    move.set(withDelay(250, withTiming(1, { duration: 800, easing: Easing.inOut(Easing.cubic) }, ended => { 'worklet'; if (ended) scheduleOnRN(there); })));
   }, [ready, drawn, move]);
 
   // The rubbed line is kept as plain points and rebuilt; the drawing library's paths can't be added to.
@@ -137,6 +137,7 @@ function OnePiece({ pic, i, done, waiting, next, needsPro, onNext }: {
                     <Image image={layers.color} {...all} fit="fill" opacity={fill} />
                   </Group>
                 ) : null}
+                {finished && done.size >= PIECES && layers.color ? <Image image={layers.color} {...all} fit="fill" opacity={fill} /> : null}
               </Group>
             </Canvas>
           ) : null}

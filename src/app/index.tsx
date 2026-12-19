@@ -48,10 +48,10 @@ export default function Today() {
         <Hung layers={layers} width={width} label={info.name} />
       </Pressable>
       {p.waiting ? <Button label={p.count ? 'Colour a piece' : 'Colour the first piece'} big onPress={() => router.push(pro || left ? '/colour' : '/pro')} /> : null}
-      {p.started && p.started > day ? (
+      {p.ahead ? (
         <>
-          <Muted>This picture was started while the phone&apos;s date was ahead. If the date is right now, its days can be moved to today.</Muted>
-          <Button label="Move them to today" kind="quiet" onPress={() => { attempt(() => futureDaysToToday(day)); }} />
+          <Muted>Some of this picture&apos;s days were saved while the phone&apos;s date was ahead. If the date is right now, they can be moved back, the last one to today.</Muted>
+          <Button label="Move them back" kind="quiet" onPress={() => { attempt(() => futureDaysToToday(pic, day)); }} />
         </>
       ) : null}
       {!pro && !p.finished ? <Muted>{left ? `${left} of your ${FREE_PIECES} free pieces left.` : 'Your free pieces are used. Petalday Pro opens the rest of the year.'}</Muted> : null}

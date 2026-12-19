@@ -26,6 +26,9 @@ test('saved rows come back, and a damaged one is reported once, then set aside',
   const c = launch();
   expect(c.loadAll().pieces).toEqual({ 'trellis:0': '2027-03-01' });
   expect(c.loadProblem()).toBe(0);
+  expect(c.setAside()).toBe(2); // a backup still says so
+  c.put('piece', 'trellis:8', '2027-03-02');
+  expect(c.setAside()).toBe(1); // coloured again, so nothing is missing
   expect(mockDb.prepare("SELECT count(*) AS n FROM item WHERE kind = 'bad:piece'").get().n).toBe(2);
 });
 
@@ -39,4 +42,5 @@ test('a restore that fails halfway changes nothing; the same one twice gives the
   expect(launch().loadAll()).toEqual(before);
   a.replaceAll(next); a.replaceAll(next);
   expect(launch().loadAll()).toEqual(next);
+  expect(a.setAside()).toBe(0);
 });

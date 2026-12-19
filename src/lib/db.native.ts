@@ -69,6 +69,10 @@ export function loadAll(): Data {
   }).data;
 }
 
+/** Damaged rows still set aside, less any coloured again since: what a backup would leave out, at any start. */
+export const setAside = () => open().getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM item b WHERE b.kind LIKE 'bad:%'
+  AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = b.id)`)?.n ?? 0;
+
 export function put(kind: Kind, id: string, value: unknown) {
   open().runSync('INSERT OR REPLACE INTO item (kind, id, json) VALUES (?, ?, ?)', kind, id, JSON.stringify(value));
 }

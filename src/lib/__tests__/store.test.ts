@@ -107,17 +107,22 @@ test('restoring replaces everything', () => {
 
 test('days saved while the phone was ahead can be moved to today, and are saved so', () => {
   const { s } = fresh();
-  s.colourPiece('trellis', 0, addDays(DAY, 400));
-  s.futureDaysToToday(DAY);
-  expect(saved()).toMatchObject({ started: { trellis: DAY }, pieces: { 'trellis:0': DAY } });
-  s.colourPiece('trellis', 1, addDays(DAY, 1));
-  expect(Object.keys(s.getData().pieces)).toHaveLength(2);
+  for (let i = 0; i < 3; i++) s.colourPiece('trellis', i, addDays(DAY, 400 + i));
+  s.colourPiece('roses', 0, addDays(DAY, 500));
+  s.futureDaysToToday('trellis', DAY);
+  expect(saved()).toMatchObject({
+    started: { trellis: addDays(DAY, -2), roses: addDays(DAY, 500) }, // another picture is left alone
+    pieces: { 'trellis:0': addDays(DAY, -2), 'trellis:1': addDays(DAY, -1), 'trellis:2': DAY, 'roses:0': addDays(DAY, 500) },
+  });
+  expect(() => s.colourPiece('trellis', 3, DAY)).toThrow();
+  s.colourPiece('trellis', 3, addDays(DAY, 1)); // the very next day, however many were coloured while it was ahead
+  expect(Object.keys(s.getData().pieces)).toHaveLength(5);
 });
 
-test('a damaged item is reported at one start, not at every one', () => {
+test('a damaged item is announced at one start only, but a backup always says it is left out', () => {
   mem[KEY] = JSON.stringify({ started: { trellis: DAY }, pieces: { 'trellis:0': DAY, 'trellis:999': DAY }, settings: {} });
   expect(fresh().s.leftOut()).toBe(1);
-  const again = fresh().s;
-  expect(again.leftOut()).toBe(0);
+  const { s: again } = fresh();
+  expect(again.leftOut()).toBe(1);
   expect(Object.keys(again.getData().pieces)).toEqual(['trellis:0']);
 });

@@ -2,6 +2,7 @@
 // Sowplot's store: a read that fails never lets an empty stand-in save over the real year.
 import { useSyncExternalStore } from 'react';
 
+import { addDays } from './dates';
 import * as db from './db';
 import { blank, type Data, keyOf, type Settings } from './model';
 import { type PicId, PIECES } from './pictures';
@@ -61,16 +62,23 @@ export function setFlash(text: string) { setNotice({ flash: { text, at: Date.now
 
 export const NOTHING_WAITING = 'Nothing is waiting to be coloured just now.';
 
-/** How many saved items were left out when the app started because they couldn't be read. */
-export const leftOut = () => db.loadProblem();
+/** How many saved items a backup would leave out because they couldn't be read, now or at an earlier start. */
+export const leftOut = () => db.setAside();
 
-/** Days saved while the phone's date was ahead are moved to today, so the next piece comes tomorrow again. */
-export function futureDaysToToday(todayIso: string) {
+/** One picture's days saved while the phone's date was ahead are moved back, the last one to today, so the next piece
+ * comes tomorrow. A picture started in the future gets one day per piece; other pictures are left alone. */
+export function futureDaysToToday(pic: PicId, todayIso: string) {
   const started = { ...data.started };
   const pieces = { ...data.pieces };
+  const mine = Object.keys(pieces).filter(k => k.startsWith(`${pic}:`)).sort((a, b) => (pieces[a] < pieces[b] ? -1 : pieces[a] > pieces[b] ? 1 : 0));
+  const first = addDays(todayIso, 1 - Math.max(1, mine.length));
+  const all = (started[pic] ?? '') > todayIso;
   store(() => db.batch(() => {
-    for (const [k, v] of Object.entries(started)) if (v > todayIso) { started[k as PicId] = todayIso; db.put('picture', k, todayIso); }
-    for (const [k, v] of Object.entries(pieces)) if (v > todayIso) { pieces[k] = todayIso; db.put('piece', k, todayIso); }
+    if (all) { started[pic] = first; db.put('picture', pic, first); }
+    mine.forEach((k, i) => {
+      const v = all ? addDays(first, i) : pieces[k] > todayIso ? todayIso : pieces[k];
+      if (v !== pieces[k]) { pieces[k] = v; db.put('piece', k, v); }
+    });
   }));
   commit({ started, pieces });
 }

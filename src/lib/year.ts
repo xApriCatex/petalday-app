@@ -11,6 +11,8 @@ export type Progress = {
   waiting: number;
   /** The day the next piece comes, when nothing is waiting and the picture isn't finished. */
   next: string | null;
+  /** Days are saved that this phone hasn't reached (its date was once ahead). A day's grace for changing time zones. */
+  ahead: boolean;
   finished: boolean;
   /** The day the last piece was coloured, once finished. */
   finishedOn: string | null;
@@ -32,7 +34,8 @@ export function progressOf(d: Data, pic: PicId, todayIso: string): Progress {
   const waiting = Math.max(0, Math.min(PIECES, days) - count);
   const finished = count >= PIECES;
   const next = started && !waiting && !finished ? addDays(started, count) : null;
-  return { done, count, started, waiting, next, finished, finishedOn: finished ? last : null };
+  const ahead = (last > (started ?? '') ? last : started ?? '') > addDays(todayIso, 1);
+  return { done, count, started, waiting, next, ahead, finished, finishedOn: finished ? last : null };
 }
 
 /** When the next piece comes, said truly: it is not always tomorrow (a phone whose date was once ahead). */

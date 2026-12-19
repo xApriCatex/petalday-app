@@ -27,6 +27,7 @@ export default function Pro() {
         <Card>
           <H2>Pro is on</H2>
           <Body>Thank you. Everything below is unlocked on this phone and on any phone signed in to the same Apple account.</Body>
+          {p.error ? <Body accessibilityLiveRegion="polite">{p.error}</Body> : null}
         </Card>
       ) : null}
 

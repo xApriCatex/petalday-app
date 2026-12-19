@@ -17,10 +17,25 @@ def path(m,ox,oy):
         q=cv2.approxPolyDP(c,1.5,True)[:,0]/4-2+[ox,oy]
         if len(q)>2: d+='M'+'L'.join(f'{x:.1f} {y:.1f}' for x,y in q)+'Z'
     return d
+# The opening weeks, chosen by eye from tools/pd-pieces.py's sheets: whole birds, leaves, flowers and moths, never two alike
+# in a row. Each is a point inside the piece, so the choice survives a new cut.
+OPENING={"trellis":[[252,1000],[564,555],[306,270],[399,129],[831,544],[867,724],[638,156],[33,724],[635,594],[68,113],[154,404],[554,981],[321,719],[193,1120],[896,569],[110,602],[645,518],[482,582],[148,990],[284,225],[379,1171],[61,588],[275,330],[241,45],[591,148],[463,406],[625,959],[195,152],[402,533],[785,576]],"wreath":[[1038,22],[146,341],[527,852],[863,730],[1118,881],[1089,887],[757,662],[621,458],[855,1014],[1089,561],[1037,138],[473,659],[384,786],[866,43],[1021,86],[576,433],[903,196],[1072,121],[658,205],[556,94],[801,266],[1026,872],[950,978],[324,40],[1021,742],[894,461]],"roses":[[445,679],[528,70],[696,737],[336,1005],[635,524],[500,441],[117,152],[1003,240],[757,1087],[356,403],[749,193],[779,104],[889,543],[446,492],[1103,898],[441,927],[334,896],[650,1030],[697,493],[287,851],[699,245],[415,836]]}
+def fatten(v,g,n):
+    """A strip too thin to rub (plank edges at the picture's side, slivers of petal) joins the piece it touches most; its number goes to half of the biggest piece."""
+    from scipy import ndimage as ndi
+    thick=lambda m:cv2.distanceTransform(np.pad(m,1).astype(np.uint8),cv2.DIST_L2,5).max(); done=0
+    for i in range(n):
+        m=(v==i)&~g; ys,xs=np.where(m)
+        if thick(m)>=6.5: continue
+        e=ndi.binary_dilation(m,iterations=3)&~g&~m
+        if not e.any(): continue
+        v[m]=np.bincount(v[e]).argmax(); z=np.bincount(v[~g],minlength=n); p=np.argwhere((v==int(z.argmax()))&~g); cv2.setRNGSeed(5)
+        _,q,_=cv2.kmeans(p.astype(np.float32),2,None,(3,30,.5),4,cv2.KMEANS_PP_CENTERS); p=p[q.ravel()==1]; v[p[:,0],p[:,1]]=i; done+=1
+    return done
 def one(job):
     from c7 import year,GROUND,THR; from b import net; from common2 import fit
     name,f,b,wipe,near,tone=job; cv2.setNumThreads(2); src=cv2.imread(f'../{f}.jpg')[...,::-1]; h,w=src.shape[:2]; src=src[int(b[1]*h):int(b[3]*h),int(b[0]*w):int(b[2]*w)].copy()
-    im=fit(src,LONG); v,g,_=year(im,wipe=wipe,near=(GROUND,THR) if near else None,tone=tone); H,W=v.shape; n=int(v.max())+1; assert n==365
+    im=fit(src,LONG); v,g,_=year(im,wipe=wipe,near=(GROUND,THR) if near else None,tone=tone); H,W=v.shape; n=int(v.max())+1; assert n==365; thin=fatten(v,g>0,n)
     k=min(1,BIG/max(src.shape[:2])); big=cv2.resize(src,(round(W*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG),round(H*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG)),interpolation=cv2.INTER_AREA)
     y=np.clip(cv2.resize(net(im,1600),(big.shape[1],big.shape[0]),interpolation=cv2.INTER_CUBIC),0,1)**1.6
     ink=np.dstack([np.full(y.shape,58,np.uint8),np.full(y.shape,66,np.uint8),np.full(y.shape,70,np.uint8),((1-y)*255).astype(np.uint8)])      # BGRA: warm ink, see-through paper
@@ -36,14 +51,15 @@ def one(job):
         m=((v==i)&(g==0)).astype(np.uint8); cs,_=cv2.findContours(m,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE); hull=sum(cv2.contourArea(cv2.convexHull(c)) for c in cs)+1; c=np.array([int(ps[i]['k'][j:j+2],16) for j in(1,3,5)])
         return min(1,m.sum()/hull)*1.2-.35*(len(cs)-1)+min(1,(c.max()-c.min())/110)+min(1,ps[i]['a']/(W*H*.0016))*.6
     rank=sorted(range(n),key=nice,reverse=True); place={i:k for k,i in enumerate(rank)}
-    left=set(range(n)); cur=min(rank[:25],key=lambda i:(ps[i]['c'][0]-W/2)**2+(ps[i]['c'][1]-H/2)**2); order=[]; rgb=[np.array([int(p['k'][j:j+2],16) for j in(1,3,5)]) for p in ps]
+    left=set(range(n)); first=list(dict.fromkeys(int(v[y,x]) for x,y in OPENING[name])); cur=first[0]; order=[]; rgb=[np.array([int(p['k'][j:j+2],16) for j in(1,3,5)]) for p in ps]
     while True:
         order.append(cur); left.discard(cur)
         if not left: break
-        pool=[i for i in sorted(left) if place[i]<90+len(order)] or sorted(left); cand=rng.choice(pool,min(12,len(pool)),replace=False); cur=int(max(cand,key=lambda i:min(1,np.hypot(ps[i]['c'][0]-ps[cur]['c'][0],ps[i]['c'][1]-ps[cur]['c'][1])/350)+min(1,np.linalg.norm(rgb[i]-rgb[cur])/120)))
+        if len(order)<len(first): cur=first[len(order)]; continue
+        pool=[i for i in sorted(left) if place[i]<90+len(order)] or sorted(left); cand=rng.choice(pool,min(12,len(pool)),replace=False); cur=int(max(cand,key=lambda i:min(1,np.hypot(ps[i]['c'][0]-ps[cur]['c'][0],ps[i]['c'][1]-ps[cur]['c'][1])/350)+min(min(1,np.linalg.norm(rgb[i]-rgb[j])/120) for j in order[-2:])))
     out=dict(w=W,h=H,ground='#%02x%02x%02x'%tuple(np.median(im[g>0],0).astype(int)),pieces=[ps[i] for i in order]); open(f'{OUT}/{name}.json','w').write(json.dumps(out,separators=(',',':')))
     missing=sum(not p['d'] for p in ps); sz=[os.path.getsize(f'{OUT}/{name}{e}')//1024 for e in('.webp','-ink.webp','.json')]
-    return f"{name} {W}x{H} colour {big.shape[1]}x{big.shape[0]} pieces {n} without outline {missing} fewest samples {min(len(p['s']) for p in ps)} smallest {min(p['a'] for p in ps)} px, KB {sz}"
+    return f"{name} {W}x{H} colour {big.shape[1]}x{big.shape[0]} pieces {n} without outline {missing} fewest samples {min(len(p['s']) for p in ps)} thin ones joined {thin}, opening {len(first)}, smallest {min(p['a'] for p in ps)} px, KB {sz}"
 if __name__=='__main__':
     from c7 import J
     with ProcessPoolExecutor(3) as ex:
