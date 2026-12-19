@@ -119,6 +119,17 @@ test('days saved while the phone was ahead can be moved to today, and are saved 
   expect(Object.keys(s.getData().pieces)).toHaveLength(5);
 });
 
+test('a picture started before the date went wrong gets its next piece tomorrow too, not weeks later', () => {
+  const { s } = fresh();
+  s.colourPiece('trellis', 0, DAY);
+  for (let i = 1; i < 6; i++) s.colourPiece('trellis', i, addDays(DAY, 30));
+  const now = addDays(DAY, 1);
+  s.futureDaysToToday('trellis', now);
+  expect(s.blockedBy('trellis', now)).toBe('tomorrow');
+  expect(s.blockedBy('trellis', addDays(now, 1))).toBeNull();
+  expect(s.getData().started.trellis! <= s.getData().pieces['trellis:0']).toBe(true);
+});
+
 test('a damaged item is announced at one start only, but a backup always says it is left out', () => {
   mem[KEY] = JSON.stringify({ started: { trellis: DAY }, pieces: { 'trellis:0': DAY, 'trellis:999': DAY }, settings: {} });
   expect(fresh().s.leftOut()).toBe(1);

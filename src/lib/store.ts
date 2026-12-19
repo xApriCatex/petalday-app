@@ -66,7 +66,8 @@ export const NOTHING_WAITING = 'Nothing is waiting to be coloured just now.';
 export const leftOut = () => db.setAside();
 
 /** One picture's days saved while the phone's date was ahead are moved back, the last one to today, so the next piece
- * comes tomorrow. A picture started in the future gets one day per piece; other pictures are left alone. */
+ * comes tomorrow. A picture started in the future gets one day per piece; one started before the date went wrong has its
+ * start moved back if it holds more pieces than days. Other pictures are left alone. */
 export function futureDaysToToday(pic: PicId, todayIso: string) {
   const started = { ...data.started };
   const pieces = { ...data.pieces };
@@ -74,7 +75,7 @@ export function futureDaysToToday(pic: PicId, todayIso: string) {
   const first = addDays(todayIso, 1 - Math.max(1, mine.length));
   const all = (started[pic] ?? '') > todayIso;
   store(() => db.batch(() => {
-    if (all) { started[pic] = first; db.put('picture', pic, first); }
+    if (all || (started[pic] ?? '') > first) { started[pic] = first; db.put('picture', pic, first); }
     mine.forEach((k, i) => {
       const v = all ? addDays(first, i) : pieces[k] > todayIso ? todayIso : pieces[k];
       if (v !== pieces[k]) { pieces[k] = v; db.put('piece', k, v); }

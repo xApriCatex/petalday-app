@@ -25,9 +25,9 @@ export default function Settings() {
   const saveOnce = async () => {
     // A year that couldn't be read is never saved as a backup: it would be an empty file that later restores over the real one.
     if (yearUnreadable() && !retryRead()) { notify("Couldn't save the backup", READ_FAILED); return; }
-    const lost = leftOut();
-    if (lost && !(await confirm('Save without them?', `${lost === 1 ? 'One saved item' : `${lost} saved items`} couldn't be read when Petalday opened, so ${lost === 1 ? 'it' : 'they'} won't be in this backup.`, 'Save the rest'))) return;
     try {
+      const lost = leftOut();
+      if (lost && !(await confirm('Save without them?', `${lost === 1 ? 'One saved item' : `${lost} saved items`} couldn't be read when Petalday opened, so ${lost === 1 ? 'it' : 'they'} won't be in this backup.`, 'Save the rest'))) return;
       const d = getData();
       const text = makeBackup(d);
       // Read back as Restore would, dates aside, so a backup that couldn't be restored is never handed over.

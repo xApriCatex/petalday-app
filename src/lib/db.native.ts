@@ -44,13 +44,15 @@ function tx(f: () => void) {
 export const batch = tx;
 
 let problem = 0;
+/** Damaged rows that couldn't be set aside (a full phone): still in their place, and still missing from a backup. */
+let stuck: { kind: string; id: string; json: string }[] = [];
 /** How many stored rows couldn't be read when the app started (0 when all is well). */
 export const loadProblem = () => problem;
 
 export function loadAll(): Data {
   const d = open();
   const rows: Record<Kind, [string, unknown][]> = { picture: [], piece: [], setting: [] };
-  const damaged: { kind: string; id: string }[] = [];
+  const damaged: typeof stuck = [];
   for (const r of d.getAllSync<{ kind: string; id: string; json: string }>("SELECT kind, id, json FROM item WHERE kind NOT LIKE 'bad:%'")) {
     try {
       const v: unknown = JSON.parse(r.json);
@@ -59,10 +61,11 @@ export function loadAll(): Data {
     } catch { damaged.push(r); }
   }
   problem = damaged.length;
+  stuck = [];
   // Set aside once, still in the file: the notice is shown this time and not at every launch after it (43ec).
   if (damaged.length) {
     try { tx(() => damaged.forEach(r => d.runSync('UPDATE OR REPLACE item SET kind = ? WHERE kind = ? AND id = ?', `bad:${r.kind}`, r.kind, r.id))); }
-    catch (e) { console.warn('setting damaged rows aside', e); }
+    catch (e) { console.warn('setting damaged rows aside', e); stuck = damaged; }
   }
   return checkData({
     started: Object.fromEntries(rows.picture), pieces: Object.fromEntries(rows.piece), settings: Object.fromEntries(rows.setting),
@@ -70,8 +73,9 @@ export function loadAll(): Data {
 }
 
 /** Damaged rows still set aside, less any coloured again since: what a backup would leave out, at any start. */
-export const setAside = () => open().getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM item b WHERE b.kind LIKE 'bad:%'
-  AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = b.id)`)?.n ?? 0;
+export const setAside = () => stuck.filter(r => open().getFirstSync<{ json: string }>('SELECT json FROM item WHERE kind = ? AND id = ?', r.kind, r.id)?.json === r.json).length
+  + (open().getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM item b WHERE b.kind LIKE 'bad:%'
+  AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = b.id)`)?.n ?? 0);
 
 export function put(kind: Kind, id: string, value: unknown) {
   open().runSync('INSERT OR REPLACE INTO item (kind, id, json) VALUES (?, ?, ?)', kind, id, JSON.stringify(value));

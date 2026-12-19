@@ -4,7 +4,7 @@ const mockDb = new (require('node:sqlite').DatabaseSync)(':memory:');
 const mockFail = { on: '' };
 jest.mock('expo-sqlite', () => ({
   openDatabaseSync: () => ({
-    getFirstSync: (q: string) => mockDb.prepare(q).get(),
+    getFirstSync: (q: string, ...a: string[]) => mockDb.prepare(q).get(...a),
     getAllSync: (q: string) => mockDb.prepare(q).all(),
     execSync: (q: string) => mockDb.exec(q),
     runSync: (q: string, ...a: string[]) => { if (mockFail.on && a.includes(mockFail.on)) throw new Error('disk full'); return mockDb.prepare(q).run(...a); },
@@ -30,6 +30,18 @@ test('saved rows come back, and a damaged one is reported once, then set aside',
   c.put('piece', 'trellis:8', '2027-03-02');
   expect(c.setAside()).toBe(1); // coloured again, so nothing is missing
   expect(mockDb.prepare("SELECT count(*) AS n FROM item WHERE kind = 'bad:piece'").get().n).toBe(2);
+});
+
+test('damaged rows that could not be set aside still count as left out of a backup', () => {
+  mockDb.exec("DELETE FROM item; INSERT INTO item VALUES ('piece', 'trellis:5', '{torn')");
+  mockFail.on = 'bad:piece';
+  const a = launch();
+  expect(a.loadAll().pieces).toEqual({});
+  mockFail.on = '';
+  expect(a.setAside()).toBe(1);
+  a.put('piece', 'trellis:5', '2027-03-02');
+  expect(a.setAside()).toBe(0);
+  mockDb.exec('DELETE FROM item');
 });
 
 test('a restore that fails halfway changes nothing; the same one twice gives the same year', () => {
