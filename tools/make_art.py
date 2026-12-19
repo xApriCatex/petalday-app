@@ -40,17 +40,28 @@ def lines(im,pad=96):
 def one(job):
     from c7 import GROUND,THR; from c8 import year,load; from common2 import fit
     name,f,b,wipe,near,tone=job; cv2.setNumThreads(2); src=cv2.imread(f'../{f}.jpg')[...,::-1]; h,w=src.shape[:2]; src=src[int(b[1]*h):int(b[3]*h),int(b[0]*w):int(b[2]*w)].copy()
-    im=fit(src,LONG); M=load(name,im.shape[:2]); raw=lines(im); v,g,_=year(im,M,near=(GROUND,THR) if near else None,pen=cv2.resize(raw,(im.shape[1],im.shape[0]),interpolation=cv2.INTER_AREA)<.6); H,W=v.shape; n=int(v.max())+1; assert n==365; thin=fatten(v,g>0,n)
+    im=fit(src,LONG); M=load(name,im.shape[:2]); raw=lines(im)
+    if name=='trellis': raw=np.minimum(raw,cv2.resize(lines(im[:,::-1].copy())[:,::-1],raw.shape[::-1]))      # what it misses one way round it mostly finds in the mirror
+    v,g,_=year(im,M,near=(GROUND,THR) if near else None,pen=cv2.resize(raw,(im.shape[1],im.shape[0]),interpolation=cv2.INTER_AREA)<.6); H,W=v.shape; n=int(v.max())+1; assert n==365; thin=fatten(v,g>0,n)
     k=min(1,BIG/max(src.shape[:2])); big=cv2.resize(src,(round(W*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG),round(H*BIG*min(1,k*max(src.shape[:2])/BIG)/LONG)),interpolation=cv2.INTER_AREA)
     y=np.clip(cv2.resize(raw,(big.shape[1],big.shape[0]),interpolation=cv2.INTER_CUBIC),0,1)**1.6
-    # where the network left a shape's edge undrawn (pale cloth on pale cloth), the shape's own outline is drawn in, softly
-    up=cv2.GaussianBlur(cv2.resize((g==0).astype(np.float32),y.shape[::-1],interpolation=cv2.INTER_LINEAR),(0,0),3); cs,_=cv2.findContours((up>.5).astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE)
-    edge=np.zeros(y.shape,np.uint8); cv2.drawContours(edge,[c for c in cs if len(c)>60],-1,255,2,cv2.LINE_AA); edge[:6]=edge[-6:]=0; edge[:,:6]=edge[:,-6:]=0
-    drawn=cv2.GaussianBlur((cv2.dilate(1-y,np.ones((9,9)))>.35).astype(np.float32),(0,0),1.5); y=np.minimum(y,1-cv2.GaussianBlur(edge,(0,0),.7).astype(np.float32)/255*.85*(1-drawn))
+    if name!='trellis':                                     # a quilt is flat cloth shapes with stitched edges the network keeps losing: one even pen line round every shape, the network only for what is inside
+        up=cv2.GaussianBlur(cv2.resize((g==0).astype(np.float32),y.shape[::-1],interpolation=cv2.INTER_LINEAR),(0,0),2); m=(up>.5).astype(np.uint8); cs,_=cv2.findContours(m,cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE)
+        edge=np.zeros(y.shape,np.uint8); cv2.drawContours(edge,[c for c in cs if len(c)>40],-1,255,2,cv2.LINE_AA); wall=m.copy(); z=y.shape[0]/H      # and where one cloth piece meets another
+        for i in range(n):
+            yy,xx=np.where((v==i)&(g==0)); t_,b_,l_,r_=[int(q) for q in(max(0,yy.min()-4),min(H,yy.max()+5),max(0,xx.min()-4),min(W,xx.max()+5))]; s=np.s_[round(t_*z):round(b_*z),round(l_*z):round(r_*z)]
+            q=cv2.GaussianBlur(cv2.resize(((v[t_:b_,l_:r_]==i)&(g[t_:b_,l_:r_]==0)).astype(np.float32),edge[s].shape[::-1],interpolation=cv2.INTER_LINEAR),(0,0),2); cs,_=cv2.findContours((q>.5).astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE)
+            e=np.zeros(q.shape,np.uint8); cv2.drawContours(e,[c for c in cs if len(c)>40],-1,255,2,cv2.LINE_AA); e[cv2.erode(m[s],np.ones((5,5)))==0]=0; edge[s]=np.maximum(edge[s],e); wall[s][e>120]=0
+        red=cv2.GaussianBlur(cv2.morphologyEx((cv2.cvtColor(cv2.medianBlur(big,9).astype(np.float32)/255,cv2.COLOR_RGB2LAB)[...,1]>12).astype(np.uint8),cv2.MORPH_OPEN,np.ones((7,7))).astype(np.float32),(0,0),2)      # and where red cloth meets green inside one piece
+        cs,_=cv2.findContours((red>.5).astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE); e=np.zeros(y.shape,np.uint8); cv2.drawContours(e,[c for c in cs if len(c)>60],-1,255,2,cv2.LINE_AA); e[cv2.distanceTransform(wall,cv2.DIST_L2,5)<6]=0; edge=np.maximum(edge,e); wall[e>120]=0
+        edge[:4]=edge[-4:]=0; edge[:,:4]=edge[:,-4:]=0
+        busy=np.clip((cv2.GaussianBlur((1-y).astype(np.float32),(0,0),9)-.3)/.12,0,1); inner=np.clip((cv2.distanceTransform(wall,cv2.DIST_L2,5)-5)/2,0,1)*(1-.75*busy)     # printed cloth (the urn) is a light texture, not a scribble
+        y=np.minimum(1-(1-y)*inner,1-cv2.GaussianBlur(edge,(0,0),.6).astype(np.float32)/255*.82)
     if name=='trellis':                                     # the roses' hearts: the network scribbles over their flecks, so the print's own dark flecks are drawn instead
         q=cv2.cvtColor(cv2.medianBlur(big,5).astype(np.float32)/255,cv2.COLOR_RGB2LAB); o=((q[...,2]>35)&(q[...,0]>55)&(q[...,0]<68)&(q[...,1]>11)&(q[...,1]<33)).astype(np.uint8); e=lambda r:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(r,r))
         o=cv2.morphologyEx(cv2.morphologyEx(o,cv2.MORPH_OPEN,e(7)),cv2.MORPH_CLOSE,e(31)); l,c=label(o,return_num=True); z=np.bincount(l.ravel()); z[0]=0; o=cv2.GaussianBlur((z[l]>2200).astype(np.float32),(0,0),2)
-        dark=np.clip((17-q[...,1])/7,0,1)*np.clip((36-q[...,2])/6,0,1); y=y*(1-o)+(1-.8*dark)*o
+        dark=((q[...,1]<13)&(q[...,2]<33)&(o>.5)).astype(np.uint8); cs,_=cv2.findContours(cv2.morphologyEx(dark,cv2.MORPH_OPEN,e(3)),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE); fleck=np.zeros(y.shape,np.uint8)
+        cv2.drawContours(fleck,[c for c in cs if cv2.contourArea(c)>12],-1,255,1,cv2.LINE_AA); y=np.minimum(y*(1-o)+o,1-fleck.astype(np.float32)/255*.8)      # small ringed flecks, as on the stems
     ink=np.dstack([np.full(y.shape,58,np.uint8),np.full(y.shape,66,np.uint8),np.full(y.shape,70,np.uint8),((1-y)*255).astype(np.uint8)])      # BGRA: warm ink, see-through paper
     cv2.imwrite(f'{OUT}/{name}.webp',big[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,86]); cv2.imwrite(f'{OUT}/{name}-ink.webp',ink,[cv2.IMWRITE_WEBP_QUALITY,82])
     cv2.imwrite(f'{OUT}/{name}-small.webp',cv2.resize(big,(900,round(900*big.shape[0]/big.shape[1])),interpolation=cv2.INTER_AREA)[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,84])

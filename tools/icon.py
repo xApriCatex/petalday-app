@@ -1,4 +1,4 @@
-"""App icon: one flower of the wreath quilt (The Met, 19818), each cloth layer traced as one solid shape; one leaf still uncoloured.
+"""App icon: one flower of the wreath quilt (The Met, 19818), each cloth layer traced as one solid shape; drawn with the pen line the app uses.
 Run from anywhere:  python petalday/tools/icon.py <out folder>          writes the choices side by side, large and at phone sizes
                     python petalday/tools/icon.py <out folder> <number> writes that one as the app's images"""
 import os, sys
@@ -104,7 +104,7 @@ if __name__ == '__main__':
     def corner(leaves, sx, sy):
         c = [outline(x).mean(0) for x in leaves]
         return int(np.argmax([v[0] * sx + v[1] * sy for v in c]))
-    JOBS = [(t, g, b) for t in (0, 1) for g, b in (((240, 206, 138), 1), ((236, 190, 104), 1), ((243, 214, 160), 1))]
+    JOBS = [(t, g, b) for t in (0, 1) for g, b in (((240, 206, 138), 1), ((236, 190, 104), 0), ((243, 214, 160), 1))]
     pics = []
     for t, g, b in JOBS:
         la, le = T[t]
