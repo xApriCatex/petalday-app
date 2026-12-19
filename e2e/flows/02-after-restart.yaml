@@ -1,0 +1,12 @@
+# Closed and opened again: the coloured piece is still there.
+appId: app.petalday
+name: The picture survives a restart
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Done for today"
+    timeout: 120000
+- assertVisible: "1 of 365 coloured.*"
+- waitForAnimationToEnd
+- takeScreenshot: 06-after-restart

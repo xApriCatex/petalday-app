@@ -1,0 +1,124 @@
+import { makeBackup, readBackup } from '../backup';
+import { covered } from '../cover';
+import { addDays, realDay } from '../dates';
+import { pieceAt } from '../hit';
+import { blank, checkData, type Data, FREE_PIECES, keyOf } from '../model';
+import { artOf, PIC_IDS, type Piece, PIECES } from '../pictures';
+import { freeLeft, progressOf, suggested } from '../year';
+
+const START = '2027-03-01';
+const year = (n: number, start = START): Data => ({
+  ...blank(), started: { trellis: start }, pieces: Object.fromEntries(Array.from({ length: n }, (_, i) => [keyOf('trellis', i), addDays(start, i)])),
+});
+
+describe('one piece a day', () => {
+  test('a picture not started has one piece waiting', () => {
+    expect(progressOf(blank(), 'trellis', START)).toMatchObject({ waiting: 1, count: 0, finished: false, started: null });
+  });
+  test('done today means nothing waits until tomorrow', () => {
+    expect(progressOf(year(1), 'trellis', START).waiting).toBe(0);
+    expect(progressOf(year(1), 'trellis', addDays(START, 1)).waiting).toBe(1);
+  });
+  test('missed days wait, none is lost', () => {
+    expect(progressOf(year(3), 'trellis', addDays(START, 9)).waiting).toBe(7);
+  });
+  test('a clock set back takes nothing away and gives nothing', () => {
+    expect(progressOf(year(5), 'trellis', addDays(START, -30))).toMatchObject({ waiting: 0, count: 5 });
+  });
+  test('the year ends at 365, also across a leap day, and never offers a 366th', () => {
+    const leap = '2027-12-01';
+    expect(progressOf(year(364, leap), 'trellis', addDays(leap, 364))).toMatchObject({ waiting: 1, finished: false });
+    expect(progressOf(year(365, leap), 'trellis', addDays(leap, 900))).toMatchObject({ waiting: 0, finished: true, finishedOn: addDays(leap, 364) });
+  });
+  test('after a long gap, only the pieces that are left wait', () => {
+    expect(progressOf(year(300), 'trellis', addDays(START, 2000)).waiting).toBe(65);
+  });
+  test('pictures keep separate days', () => {
+    expect(progressOf(year(10), 'roses', addDays(START, 10))).toMatchObject({ count: 0, waiting: 1, started: null });
+  });
+  test('the suggested piece is the first one left', () => {
+    expect(suggested(new Set([0, 1, 3]))).toBe(2);
+    expect(suggested(new Set(Array.from({ length: PIECES }, (_, i) => i)))).toBeNull();
+  });
+  test('the free pieces are counted over all the pictures', () => {
+    const d = year(10);
+    d.pieces[keyOf('roses', 4)] = START;
+    expect(freeLeft(d)).toBe(FREE_PIECES - 11);
+    expect(freeLeft(year(40))).toBe(0);
+  });
+});
+
+describe('the art files', () => {
+  test.each(PIC_IDS)('%s has 365 pieces, each with an outline, points inside its box and a colour', id => {
+    const a = artOf(id);
+    expect(a.pieces).toHaveLength(PIECES);
+    const bad = a.pieces.filter(p => {
+      const [l, t, r, b] = p.b;
+      return !/^M[\d. LMZ-]+Z$/.test(p.d) || !/^#[0-9a-f]{6}$/.test(p.k) || p.s.length < 20 || l < 0 || t < 0 || r > a.w || b > a.h || r <= l || b <= t
+        || [...p.s, p.c].some(([x, y]) => x < l || x > r || y < t || y > b);
+    });
+    expect(bad).toEqual([]);
+  });
+});
+
+describe('rubbing', () => {
+  const pts: [number, number][] = [[0, 0], [10, 0], [20, 0], [50, 50]];
+  test('a stroke covers what it passes over, once, however fast the finger moved', () => {
+    const hit = new Set<number>();
+    expect(covered(pts, [-5, 1], [30, 1], 3, hit)).toBe(3);
+    expect(covered(pts, [-5, 1], [30, 1], 3, hit)).toBe(0);
+  });
+  test('a tap covers only what is under it', () => {
+    const hit = new Set<number>();
+    covered(pts, [10, 2], [10, 2], 3, hit);
+    expect([...hit]).toEqual([1]);
+  });
+});
+
+describe('choosing a piece by tapping', () => {
+  const box = (l: number) => ({ b: [l, 0, l + 10, 10], s: [[l + 5, 5]] }) as unknown as Piece;
+  const shape = (l: number) => ({ contains: (x: number, y: number) => x >= l && x <= l + 10 && y >= 0 && y <= 10 });
+  const pieces = [box(0), box(20)];
+  const shapes = [shape(0), shape(20)];
+  test('the piece under the finger, else the nearest within reach, else none', () => {
+    expect(pieceAt(pieces, shapes, new Set(), [5, 5], 8)).toBe(0);
+    expect(pieceAt(pieces, shapes, new Set(), [18, 5], 8)).toBe(1);
+    expect(pieceAt(pieces, shapes, new Set(), [60, 5], 8)).toBeNull();
+  });
+  test('a coloured piece is never chosen', () => {
+    expect(pieceAt(pieces, shapes, new Set([0]), [5, 5], 8)).toBeNull();
+  });
+});
+
+describe('saved data', () => {
+  test('nonsense is counted and left out; the rest is kept', () => {
+    const { data, bad } = checkData({
+      started: { trellis: START, moon: START, roses: '2027-02-30' },
+      pieces: { 'trellis:0': START, 'trellis:365': START, 'trellis:007': START, 'moon:1': START, 'wreath:2': 'soon' },
+      settings: { active: 'moon', onboarded: 'yes' },
+    });
+    expect(data.pieces).toEqual({ 'trellis:0': START });
+    expect(data.started).toEqual({ trellis: START });
+    expect(bad).toBe(8);
+  });
+  test('a picture whose start day was lost starts on its earliest piece', () => {
+    expect(checkData({ pieces: { 'roses:4': '2027-05-02', 'roses:9': '2027-05-01' } }).data.started.roses).toBe('2027-05-01');
+  });
+  test('a backup comes back the same', () => {
+    const d: Data = { ...year(20), settings: { active: 'trellis', onboarded: true } };
+    expect(readBackup(makeBackup(d))).toEqual({ next: d, pieces: 20 });
+  });
+  test.each([
+    ['not json', 'x{'], ['another app', '{"kind":"other","version":1}'], ['a list', '[]'], ['nothing', 'null'],
+    ['no pieces', '{"kind":"petalday-year","version":1,"started":{},"settings":{}}'],
+  ])('refuses %s', (_, text) => {
+    expect(() => readBackup(text)).toThrow("isn't a Petalday backup");
+  });
+  test('refuses a newer or damaged backup whole', () => {
+    expect(() => readBackup(makeBackup(year(1)).replace('"version":1', '"version":2'))).toThrow('newer Petalday');
+    expect(() => readBackup(makeBackup(year(2)).replace('trellis:1', 'trellis:999'))).toThrow('damaged: 1 entry');
+  });
+  test('real days only', () => {
+    expect([realDay('2028-02-29'), realDay('2027-02-29'), realDay('2027-13-01'), realDay(5)]).toEqual([true, false, false, false]);
+  });
+});

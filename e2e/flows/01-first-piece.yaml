@@ -1,0 +1,86 @@
+# First launch from nothing: the welcome, then the first piece rubbed in with a finger until it completes itself.
+# run.sh then checks the app's own database holds that piece and the picture's start day.
+appId: app.petalday
+name: First run colours the first piece
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: "One small piece a day.*"
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 01-welcome
+- scrollUntilVisible:
+    element: "Start with Trellis"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Start with Trellis"
+- extendedWaitUntil:
+    visible: "Your first piece"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 02-first-day
+- scrollUntilVisible:
+    element: "Colour the first piece"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Colour the first piece"
+- extendedWaitUntil:
+    visible: "Fill it in"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 03-colour-ready
+- swipe:
+    start: 12%,30%
+    end: 88%,30%
+    duration: 500
+- swipe:
+    start: 12%,34%
+    end: 88%,34%
+    duration: 500
+- swipe:
+    start: 12%,38%
+    end: 88%,38%
+    duration: 500
+- swipe:
+    start: 12%,42%
+    end: 88%,42%
+    duration: 500
+- swipe:
+    start: 12%,46%
+    end: 88%,46%
+    duration: 500
+- swipe:
+    start: 12%,50%
+    end: 88%,50%
+    duration: 500
+- swipe:
+    start: 12%,54%
+    end: 88%,54%
+    duration: 500
+- swipe:
+    start: 12%,58%
+    end: 88%,58%
+    duration: 500
+- swipe:
+    start: 12%,62%
+    end: 88%,62%
+    duration: 500
+- swipe:
+    start: 12%,66%
+    end: 88%,66%
+    duration: 500
+- extendedWaitUntil:
+    visible: "Piece 1 of 365.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: 04-coloured
+- tapOn: "See the picture"
+- extendedWaitUntil:
+    visible: "Done for today"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 05-done-today

@@ -1,0 +1,41 @@
+// The day's rule: one piece for each day since the picture was started. Days missed are never lost; they wait.
+import { daysBetween } from './dates';
+import { type Data, FREE_PIECES, parseKey } from './model';
+import { type PicId, PIECES } from './pictures';
+
+export type Progress = {
+  done: ReadonlySet<number>;
+  count: number;
+  started: string | null;
+  /** Pieces that can be coloured now. */
+  waiting: number;
+  finished: boolean;
+  /** The day the last piece was coloured, once finished. */
+  finishedOn: string | null;
+};
+
+export function progressOf(d: Data, pic: PicId, todayIso: string): Progress {
+  const done = new Set<number>();
+  let last = '';
+  for (const [k, day] of Object.entries(d.pieces)) {
+    const p = parseKey(k);
+    if (p?.pic !== pic) continue;
+    done.add(p.i);
+    if (day > last) last = day;
+  }
+  const started = d.started[pic] ?? null;
+  const count = done.size;
+  // A phone clock set back gives fewer days than pieces: nothing waits, and nothing is taken away.
+  const days = started ? daysBetween(started, todayIso) + 1 : 1;
+  const waiting = Math.max(0, Math.min(PIECES, days) - count);
+  const finished = count >= PIECES;
+  return { done, count, started, waiting, finished, finishedOn: finished ? last : null };
+}
+
+/** The next piece in the suggested order. */
+export function suggested(done: ReadonlySet<number>): number | null {
+  for (let i = 0; i < PIECES; i++) if (!done.has(i)) return i;
+  return null;
+}
+
+export const freeLeft = (d: Data) => Math.max(0, FREE_PIECES - Object.keys(d.pieces).length);

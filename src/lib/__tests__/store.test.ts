@@ -1,0 +1,106 @@
+// The store: what is saved, what is refused, and a failed read or save never losing the real year.
+/* eslint-disable @typescript-eslint/no-require-imports -- a fresh store per test, which only require() inside isolateModules gives */
+import { addDays } from '../dates';
+
+const KEY = 'petalday.v1';
+const DAY = '2027-03-01';
+
+// The web storage files are tested here (the phone's SQLite is proven by the robot run, which reads the real database).
+jest.mock('../db', () => jest.requireActual('../db.ts'));
+jest.mock('../pro', () => jest.requireActual('../pro.ts'));
+
+let mem: Record<string, string>;
+let failSet = false;
+let failGet = false;
+
+type Store = typeof import('../store');
+type Pro = typeof import('../pro');
+function fresh(): { s: Store; pro: Pro } {
+  let s!: Store;
+  let pro!: Pro;
+  jest.isolateModules(() => { s = require('../store'); pro = require('../pro'); });
+  return { s, pro };
+}
+const saved = () => JSON.parse(mem[KEY] ?? 'null');
+
+beforeEach(() => {
+  mem = {}; failSet = false; failGet = false;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (k: string) => { if (failGet) throw new Error('read'); return mem[k] ?? null; },
+    setItem: (k: string, v: string) => { if (failSet) throw new Error('full'); mem[k] = v; },
+    removeItem: (k: string) => { delete mem[k]; },
+  } });
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => jest.restoreAllMocks());
+
+test('the first piece starts the year, and both are saved together', () => {
+  const { s } = fresh();
+  s.colourPiece('trellis', 7, DAY);
+  expect(saved()).toMatchObject({ started: { trellis: DAY }, pieces: { 'trellis:7': DAY } });
+  expect(fresh().s.getData().pieces).toEqual({ 'trellis:7': DAY });
+});
+
+test('a second piece on the same day is refused; a missed day allows two', () => {
+  const { s } = fresh();
+  s.colourPiece('trellis', 0, DAY);
+  expect(() => s.colourPiece('trellis', 1, DAY)).toThrow(s.NOTHING_WAITING);
+  s.colourPiece('trellis', 1, addDays(DAY, 2));
+  s.colourPiece('trellis', 2, addDays(DAY, 2));
+  expect(() => s.colourPiece('trellis', 3, addDays(DAY, 2))).toThrow(s.NOTHING_WAITING);
+});
+
+test('colouring the same piece twice changes nothing', () => {
+  const { s } = fresh();
+  s.colourPiece('trellis', 0, DAY);
+  s.colourPiece('trellis', 0, addDays(DAY, 5));
+  expect(s.getData().pieces).toEqual({ 'trellis:0': DAY });
+});
+
+test('a piece that does not exist is refused', () => {
+  const { s } = fresh();
+  for (const i of [-1, 365, 1.5, NaN]) expect(() => s.colourPiece('trellis', i, DAY)).toThrow('not in this picture');
+  expect(saved()).toBeNull();
+});
+
+test('the fifteenth piece needs Pro, across pictures; with Pro it is coloured', async () => {
+  const { s, pro } = fresh();
+  for (let i = 0; i < 13; i++) s.colourPiece('trellis', i, addDays(DAY, i));
+  s.colourPiece('roses', 0, DAY);
+  expect(s.blockedBy('wreath', DAY)).toBe('pro');
+  expect(() => s.colourPiece('wreath', 0, DAY)).toThrow('free pieces');
+  await pro.buy();
+  s.colourPiece('wreath', 0, DAY);
+  expect(Object.keys(s.getData().pieces)).toHaveLength(15);
+});
+
+test('a save that fails changes nothing on the screen or in storage', () => {
+  const { s } = fresh();
+  s.colourPiece('trellis', 0, DAY);
+  failSet = true;
+  expect(() => s.colourPiece('trellis', 1, addDays(DAY, 1))).toThrow(s.SAVE_FAILED);
+  expect(s.getData().pieces).toEqual({ 'trellis:0': DAY });
+  expect(saved().pieces).toEqual({ 'trellis:0': DAY });
+});
+
+test('a read that fails never saves over the real year, and the year comes back', () => {
+  fresh().s.colourPiece('trellis', 0, DAY);
+  const before = mem[KEY];
+  failGet = true;
+  const { s } = fresh();
+  expect(s.yearUnreadable()).toBe(true);
+  expect(() => s.setSetting('onboarded', true)).toThrow(s.READ_FAILED);
+  expect(mem[KEY]).toBe(before);
+  failGet = false;
+  expect(() => s.colourPiece('trellis', 3, DAY)).toThrow(s.READ_BACK); // decided on an empty screen: asked for again
+  expect(s.getData().pieces).toEqual({ 'trellis:0': DAY });
+  s.colourPiece('trellis', 3, addDays(DAY, 1));
+  expect(Object.keys(saved().pieces)).toHaveLength(2);
+});
+
+test('restoring replaces everything', () => {
+  const { s } = fresh();
+  s.colourPiece('trellis', 0, DAY);
+  s.replaceYear({ started: { roses: DAY }, pieces: { 'roses:3': DAY }, settings: { active: 'roses', onboarded: true } });
+  expect(fresh().s.getData()).toEqual({ started: { roses: DAY }, pieces: { 'roses:3': DAY }, settings: { active: 'roses', onboarded: true } });
+});

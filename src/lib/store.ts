@@ -1,0 +1,98 @@
+// The year in memory, mirrored to storage on every change. Screens read it with useData() and refresh by themselves.
+// Sowplot's store: a read that fails never lets an empty stand-in save over the real year.
+import { useSyncExternalStore } from 'react';
+
+import * as db from './db';
+import { blank, type Data, keyOf, type Settings } from './model';
+import { type PicId, PIECES } from './pictures';
+import { isPro, NEEDS_PRO } from './pro';
+import { freeLeft, progressOf } from './year';
+
+export const SAVE_FAILED = "Couldn't save: there may be no room left on this phone. Nothing was changed. Free up some space and try again.";
+export const READ_FAILED = "Petalday couldn't open your year, so it isn't saving anything in case that overwrites it. Close Petalday fully and open it again.";
+export const READ_BACK = 'Your year is back. Nothing was changed; please do that again.';
+
+let readFailed = false;
+let justRecovered = false;
+
+function store<T>(step: () => T): T {
+  if (readFailed && !retryRead()) throw new Error(READ_FAILED);
+  if (justRecovered) { justRecovered = false; throw new Error(READ_BACK); }
+  try { return step(); } catch (e) { console.warn('storage', e); throw new Error(SAVE_FAILED); }
+}
+
+function firstRead(): Data {
+  try { return db.loadAll(); } catch (e) { console.warn('storage read', e); readFailed = true; return blank(); }
+}
+let data: Data = firstRead();
+const listeners = new Set<() => void>();
+
+export function retryRead(): boolean {
+  if (!readFailed) return true;
+  try { data = db.loadAll(); } catch { return false; }
+  readFailed = false; justRecovered = true;
+  setNotice({ readFailed: false, problem: db.loadProblem() });
+  listeners.forEach(l => l());
+  return true;
+}
+
+function commit(next: Partial<Data>) {
+  data = { ...data, ...next };
+  listeners.forEach(l => l());
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => { listeners.delete(l); };
+}
+
+export const onChange = (l: () => void) => subscribe(l);
+export const useData = (): Data => useSyncExternalStore(subscribe, () => data, () => data);
+export const getData = (): Data => data;
+/** True while the saved year could not be read. */
+export const yearUnreadable = () => readFailed;
+
+type Notice = { flash: { text: string; at: number } | null; problem: number; readFailed: boolean };
+let notice: Notice = { flash: null, problem: readFailed ? 0 : db.loadProblem(), readFailed };
+function setNotice(n: Partial<Notice>) { notice = { ...notice, ...n }; }
+export const useNotices = (): Notice => useSyncExternalStore(subscribe, () => notice, () => notice);
+export function dismissProblem() { setNotice({ problem: 0 }); commit({}); }
+export function setFlash(text: string) { setNotice({ flash: { text, at: Date.now() } }); commit({}); }
+
+export const NOTHING_WAITING = "Today's piece is already coloured. The next one comes tomorrow.";
+
+/** Why a piece can't be coloured now, or null when it can. 'pro' means the free pieces are used up. */
+export function blockedBy(pic: PicId, todayIso: string, d: Data = data, pro = isPro()): 'pro' | 'tomorrow' | 'finished' | null {
+  const p = progressOf(d, pic, todayIso);
+  if (p.finished) return 'finished';
+  if (!p.waiting) return 'tomorrow';
+  return pro || freeLeft(d) > 0 ? null : 'pro';
+}
+
+/** Colours one piece today. The first piece of a picture starts its year. */
+export function colourPiece(pic: PicId, i: number, todayIso: string) {
+  if (!Number.isInteger(i) || i < 0 || i >= PIECES) throw new Error('That piece is not in this picture.');
+  const key = keyOf(pic, i);
+  if (data.pieces[key]) return;
+  const why = blockedBy(pic, todayIso);
+  if (why === 'pro') throw new Error(NEEDS_PRO.more);
+  if (why) throw new Error(NOTHING_WAITING);
+  const first = !data.started[pic];
+  store(() => db.batch(() => {
+    if (first) db.put('picture', pic, todayIso);
+    db.put('piece', key, todayIso);
+  }));
+  commit({ pieces: { ...data.pieces, [key]: todayIso }, ...(first ? { started: { ...data.started, [pic]: todayIso } } : {}) });
+}
+
+export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+  if (Object.is(data.settings[key], value)) return;
+  store(() => db.put('setting', key, value));
+  commit({ settings: { ...data.settings, [key]: value } });
+}
+
+/** Restoring a backup: everything replaced in one step. */
+export function replaceYear(next: Data) {
+  store(() => db.replaceAll(next));
+  commit(next);
+}

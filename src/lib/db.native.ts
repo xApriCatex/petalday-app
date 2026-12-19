@@ -1,0 +1,77 @@
+// Phone storage: SQLite in Library/Application Support, part of the phone's own backup and never purged by iOS.
+// Nothing leaves the phone. Every saved thing is one row: its kind, its id and its JSON.
+import * as SQLite from 'expo-sqlite';
+
+import { checkData, type Data } from './model';
+import { dirUri, support } from './paths.native';
+
+export type Kind = 'picture' | 'piece' | 'setting';
+
+// Opened on the first read, not when this file loads: an open or upgrade that fails reaches the store's guarded read,
+// which shows "couldn't open your year" and refuses saves, instead of crashing the app at launch.
+let handle: SQLite.SQLiteDatabase | null = null;
+function open(): SQLite.SQLiteDatabase {
+  if (handle) return handle;
+  const dir = support();
+  if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+  const d = SQLite.openDatabaseSync('petalday.db', undefined, dirUri(dir));
+  const v = d.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
+  for (let i = v; i < MIGRATIONS.length; i++) {
+    d.withTransactionSync(() => {
+      d.execSync(MIGRATIONS[i]);
+      d.execSync(`PRAGMA user_version = ${i + 1}`);
+    });
+  }
+  handle = d; // kept only once fully upgraded, so Try again opens and upgrades afresh
+  return d;
+}
+
+// Each step runs once, in order; never edit an old step, add a new one.
+const MIGRATIONS = [
+  `CREATE TABLE item (kind TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id));`,
+];
+
+// One transaction for a whole change (a picture's start and its first piece together), so a failure or the app being closed halfway
+// can't leave half of it behind. Steps inside share it.
+let depth = 0;
+function tx(f: () => void) {
+  if (depth) { f(); return; }
+  const d = open();
+  depth++;
+  try { d.withTransactionSync(f); } finally { depth--; }
+}
+export const batch = tx;
+
+let problem = 0;
+/** How many stored rows couldn't be read when the app started (0 when all is well). */
+export const loadProblem = () => problem;
+
+export function loadAll(): Data {
+  const d = open();
+  let unparsed = 0;
+  const rows: Record<Kind, [string, unknown][]> = { picture: [], piece: [], setting: [] };
+  for (const r of d.getAllSync<{ kind: string; id: string; json: string }>('SELECT kind, id, json FROM item')) {
+    if (!(r.kind in rows)) { unparsed++; continue; }
+    try { rows[r.kind as Kind].push([r.id, JSON.parse(r.json)]); } catch { unparsed++; }
+  }
+  const { data, bad } = checkData({
+    started: Object.fromEntries(rows.picture), pieces: Object.fromEntries(rows.piece), settings: Object.fromEntries(rows.setting),
+  });
+  problem = bad + unparsed;
+  return data;
+}
+
+export function put(kind: Kind, id: string, value: unknown) {
+  open().runSync('INSERT OR REPLACE INTO item (kind, id, json) VALUES (?, ?, ?)', kind, id, JSON.stringify(value));
+}
+
+/** Replaces everything in one step (restoring a backup, or deleting everything). */
+export function replaceAll(next: Data) {
+  const d = open();
+  tx(() => {
+    d.runSync('DELETE FROM item');
+    Object.entries(next.started).forEach(([k, v]) => put('picture', k, v));
+    Object.entries(next.pieces).forEach(([k, v]) => put('piece', k, v));
+    Object.entries(next.settings).forEach(([k, v]) => put('setting', k, v));
+  });
+}

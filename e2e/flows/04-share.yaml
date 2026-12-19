@@ -1,0 +1,18 @@
+# Sharing makes the full-size picture and opens the share sheet. run.sh then checks the file itself.
+appId: app.petalday
+name: Share the picture so far
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Done for today"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Share it so far"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Share it so far"
+- waitForAnimationToEnd:
+    timeout: 15000
+- assertNotVisible: "Couldn't share the picture"
