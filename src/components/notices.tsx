@@ -4,6 +4,7 @@ import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from '
 
 import { useClock } from '@/components/ui';
 import { dismissProblem, retryRead, useNotices } from '@/lib/store';
+import { say } from '@/lib/words';
 import { F, themed } from '@/theme';
 
 const READ_FAILED_BAR = "Petalday couldn't open your year. Nothing is being saved, so nothing is overwritten. Close Petalday fully and open it again.";
@@ -17,7 +18,7 @@ const fresh = (at: number, now: number, ms: number) => at <= now + 2000 && now -
 export function Notices({ silent }: { silent?: boolean } = {}) {
   const n = useNotices();
   const now = useClock(1000);
-  const flash = n.flash && fresh(n.flash.at, now, 5000) ? n.flash : null;
+  const flash = n.flash && fresh(n.flash.at, now, 5000) ? { ...n.flash, text: say(n.flash.text) } : null;
   const st = useSt();
   // VoiceOver ignores accessibilityLiveRegion (Android only), so each new message is spoken once on iOS.
   const spoken = n.readFailed ? 'readFailed' : n.problem ? `problem:${n.problem}` : flash ? `flash:${flash.at}` : '';

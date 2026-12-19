@@ -16,7 +16,7 @@ from PIL import Image
 # A blank or splash-only screen is below 0.005; the sparsest real screen has a title, a picture outline and buttons.
 FLOOR = 0.01
 EXPECTED = ['01-welcome', '02-first-day', '03-colour-ready', '04-coloured', '05-done-today', '06-after-restart',
-            '07-year', '08-pictures', '09-settings', '10-pro']
+            '07-year', '08-pictures', '09-settings', '10-pro', '11-look', '12-second-picture']
 
 
 def ink(path):

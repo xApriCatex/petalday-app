@@ -1,7 +1,9 @@
+import { say } from '@/lib/words';
+
 export function confirm(title: string, message: string, _ok: string): Promise<boolean> {
-  return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+  return Promise.resolve(window.confirm(say(`${title}\n\n${message}`)));
 }
 
 export function notify(title: string, message: string) {
-  window.alert(`${title}\n\n${message}`);
+  window.alert(say(`${title}\n\n${message}`));
 }

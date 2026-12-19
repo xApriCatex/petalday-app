@@ -1,18 +1,16 @@
 // The pictures. Each keeps its own year; changing over loses nothing.
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import { useWindowDimensions } from 'react-native';
+import { Image, useWindowDimensions, View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
 import { notify } from '@/components/confirm';
-import { Painting } from '@/components/painting';
+import { mount } from '@/components/painting';
 import { Body, Button, Card, H2, Muted, Screen } from '@/components/ui';
 import { useToday } from '@/lib/clock';
 import { PIC_IDS, PICTURES, PIECES } from '@/lib/pictures';
 import { setSetting, useData } from '@/lib/store';
 import { progressOf } from '@/lib/year';
-
-const WHOLE: ReadonlySet<number> = new Set(Array.from({ length: PIECES }, (_, i) => i));
 
 export default function Pictures() {
   const d = useData();
@@ -29,7 +27,9 @@ export default function Pictures() {
           <Card key={id}>
             <H2>{x.name}</H2>
             <Muted>{x.by}</Muted>
-            <Painting id={id} done={WHOLE} width={width} label={`${x.name}, finished`} />
+            <View style={mount}>
+              <Image source={x.small} style={{ width, height: Math.round((width * x.h) / x.w) }} accessible accessibilityRole="image" accessibilityLabel={`${x.name}, finished`} />
+            </View>
             <Body>{p.count ? `${p.count} of ${PIECES} coloured` : 'Not started'}</Body>
             <Button label={on ? 'This is your picture now' : `Colour ${x.name}`} disabled={on} onPress={() => { if (attempt(() => setSetting('active', id))) router.dismissTo('/'); }} />
             <Muted>{x.about} Marked public domain by the museum, which has no part in this app.</Muted>

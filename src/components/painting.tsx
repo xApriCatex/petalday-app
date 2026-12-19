@@ -53,7 +53,11 @@ export function Scene({ art, done, rest, share, color, ink }: Layers) {
 
 /** The whole picture, fitted to a width, on its mount. */
 export function Painting({ id, done, width, label }: { id: PicId; done: ReadonlySet<number>; width: number; label: string }) {
-  const layers = useLayers(id, done);
+  return <Hung layers={useLayers(id, done)} width={width} label={label} />;
+}
+
+/** The same, for a screen that already holds the picture's layers. */
+export function Hung({ layers, width, label }: { layers: Layers; width: number; label: string }) {
   const height = Math.round((width * layers.art.h) / layers.art.w);
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={[st.mount, { width: width + 2 * MOUNT }]}>
@@ -68,6 +72,8 @@ export const MOUNT = 10;
 const st = StyleSheet.create({
   mount: { padding: MOUNT, backgroundColor: '#ffffff', alignSelf: 'center', boxShadow: '0px 2px 10px rgba(22, 33, 31, 0.22)' },
 });
+
+export const mount = st.mount;
 
 /** The picture as a full-size JPEG for printing or sharing. */
 export async function poster(l: Layers): Promise<Uint8Array> {

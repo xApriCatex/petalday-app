@@ -1,9 +1,11 @@
 import { Alert } from 'react-native';
 
+import { say } from '@/lib/words';
+
 /** Asks before something that can't be undone. Resolves true if the user agrees. */
 export function confirm(title: string, message: string, ok: string): Promise<boolean> {
   return new Promise(resolve =>
-    Alert.alert(title, message, [
+    Alert.alert(say(title), say(message), [
       { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
       { text: ok, style: 'destructive', onPress: () => resolve(true) },
     ], { cancelable: true, onDismiss: () => resolve(false) }),
@@ -11,5 +13,5 @@ export function confirm(title: string, message: string, ok: string): Promise<boo
 }
 
 export function notify(title: string, message: string) {
-  Alert.alert(title, message);
+  Alert.alert(say(title), say(message));
 }

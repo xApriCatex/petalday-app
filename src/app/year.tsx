@@ -7,6 +7,8 @@ import { daysInMonth, longDate, MONTHS } from '@/lib/dates';
 import { parseKey } from '@/lib/model';
 import { artOf, PICTURES } from '@/lib/pictures';
 import { useData } from '@/lib/store';
+import { say } from '@/lib/words';
+import { progressOf } from '@/lib/year';
 import { F, themed } from '@/theme';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -29,12 +31,13 @@ export default function Year() {
   const day = useToday();
   const pic = d.settings.active;
   const started = d.started[pic];
+  const { finishedOn } = progressOf(d, pic, day); // a finished year stops at its last piece
   const byDay = new Map<string, string[]>();
   for (const [k, on] of Object.entries(d.pieces)) {
     const p = parseKey(k);
     if (p?.pic === pic) byDay.set(on, [...(byDay.get(on) ?? []), artOf(pic).pieces[p.i].k]);
   }
-  const marked = [...byDay.keys(), ...(started ? [started, day] : [])].sort();
+  const marked = [...byDay.keys(), ...(started ? [started, finishedOn ?? day] : [])].sort();
   const months = marked.length ? monthsBetween(marked[0], marked[marked.length - 1]) : [];
   return (
     <Screen edges={['left', 'right', 'bottom']}>
@@ -43,11 +46,12 @@ export default function Year() {
         const n = daysInMonth(Number(m.slice(0, 4)), Number(m.slice(5)));
         const days = Array.from({ length: n }, (_, i) => `${m}-${pad(i + 1)}`);
         const total = days.reduce((s, x) => s + (byDay.get(x)?.length ?? 0), 0);
+        const on = days.flatMap((x, i) => { const c = byDay.get(x)?.length; return c ? [c > 1 ? `${i + 1} (${c} pieces)` : String(i + 1)] : []; });
         const title = `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
         return (
           <View key={m} style={{ gap: 8 }}>
             <H2>{title}</H2>
-            <View style={st.grid} accessible accessibilityLabel={`${title}: ${total} ${total === 1 ? 'piece' : 'pieces'} coloured`}>
+            <View style={st.grid} accessible accessibilityLabel={say(`${title}: ${total} ${total === 1 ? 'piece' : 'pieces'} coloured${on.length ? `, on ${on.join(', ')}` : ''}`)}>
               {days.map((x, i) => {
                 const k = byDay.get(x);
                 return (

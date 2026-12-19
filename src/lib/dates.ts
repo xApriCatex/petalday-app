@@ -1,5 +1,7 @@
 // Calendar dates as plain YYYY-MM-DD text in the person's own time zone. Sums are done on whole days in UTC, so a
 // clock change never moves a date.
+import { isAmerican } from './words';
+
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -19,5 +21,9 @@ export function realDay(v: unknown): v is string {
 export const daysBetween = (a: string, b: string) => Math.round((utc(b) - utc(a)) / 86400000);
 export const addDays = (iso: string, n: number) => new Date(utc(iso) + n * 86400000).toISOString().slice(0, 10);
 export const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
-/** "4 March 2027" */
-export const longDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+/** "4 March 2027", or "March 4, 2027" on an American phone. */
+export function longDate(iso: string): string {
+  const d = Number(iso.slice(8, 10));
+  const m = MONTHS[Number(iso.slice(5, 7)) - 1];
+  return isAmerican() ? `${m} ${d}, ${iso.slice(0, 4)}` : `${d} ${m} ${iso.slice(0, 4)}`;
+}

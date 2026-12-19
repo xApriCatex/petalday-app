@@ -7,6 +7,7 @@ import { Painting } from '@/components/painting';
 import { Body, Button, Muted, Screen, Title } from '@/components/ui';
 import { FREE_PIECES } from '@/lib/model';
 import { setSetting } from '@/lib/store';
+import { say } from '@/lib/words';
 
 const SAMPLE: ReadonlySet<number> = new Set(Array.from({ length: 150 }, (_, i) => i));
 
@@ -19,7 +20,7 @@ export default function Welcome() {
   };
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <Painting id="trellis" done={SAMPLE} width={Math.round(Math.min(width - 90, height * 0.36, 330))} label="A William Morris wallpaper of birds and roses, partly coloured" />
+      <Painting id="trellis" done={SAMPLE} width={Math.round(Math.min(width - 90, height * (height < 720 ? 0.28 : 0.36), 330))} label={say('A William Morris wallpaper of birds and roses, partly coloured')} />
       <Title>One small piece a day. One finished picture a year.</Title>
       <Body>Each day you colour one leaf, petal or feather of a real museum design. After 365 of them you have a picture worth printing.</Body>
       <Body>Miss a day and its piece waits for you. There is no streak to lose.</Body>

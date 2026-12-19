@@ -11,7 +11,7 @@ export default function Privacy() {
       <Body>The day you started each picture, the day you coloured each piece and your settings are saved in Petalday&apos;s own storage on this phone. If your phone makes its own backup (for example iCloud Backup), that backup includes them, under your Apple account&apos;s privacy terms.</Body>
 
       <H2>When anything leaves the phone</H2>
-      <Body>Only when you choose it: a picture you share or print, and a backup file you save. Those go wherever you pick in the share sheet. Petalday makes a temporary copy for the share sheet and deletes it when sharing ends, or at the next start if the app was closed first.</Body>
+      <Body>What you colour leaves only when you choose it: a picture you share or print, and a backup file you save. The one thing the app does by itself is ask Apple&apos;s store about your purchase, described below; nothing about your pictures goes with that. Shared files go wherever you pick in the share sheet. Petalday makes a temporary copy for the share sheet and deletes it when sharing ends, or at the next start if the app was closed first.</Body>
 
       <H2>Links to the museum</H2>
       <Body>The button to see an original opens the museum&apos;s own web page in your browser, where the museum&apos;s privacy policy applies.</Body>

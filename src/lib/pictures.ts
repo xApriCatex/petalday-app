@@ -20,26 +20,26 @@ export type Piece = {
 /** `pieces` are in the suggested order: each is far from the one before and usually another colour. */
 export type Art = { w: number; h: number; ground: string; pieces: Piece[] };
 
-export type Picture = { id: PicId; name: string; by: string; about: string; url: string; w: number; h: number; color: number; ink: number };
+export type Picture = { id: PicId; name: string; by: string; about: string; url: string; w: number; h: number; color: number; ink: number; small: number };
 
 export const PICTURES: Record<PicId, Picture> = {
   trellis: {
     id: 'trellis', name: 'Trellis', by: 'William Morris, 1864', w: 940, h: 1200,
     about: 'A wallpaper of climbing roses and birds on a garden trellis. The Metropolitan Museum of Art, New York, object 384020.',
     url: 'https://www.metmuseum.org/art/collection/search/384020',
-    color: require('../../assets/art/trellis.webp'), ink: require('../../assets/art/trellis-ink.webp'),
+    color: require('../../assets/art/trellis.webp'), ink: require('../../assets/art/trellis-ink.webp'), small: require('../../assets/art/trellis-small.webp'),
   },
   wreath: {
     id: 'wreath', name: 'Floral Wreath', by: 'Emeline Travis Ludington, about 1850', w: 1200, h: 1041,
     about: 'From a cotton quilt with a vase of flowers inside a wreath and a vine. The Metropolitan Museum of Art, New York, object 19818.',
     url: 'https://www.metmuseum.org/art/collection/search/19818',
-    color: require('../../assets/art/wreath.webp'), ink: require('../../assets/art/wreath-ink.webp'),
+    color: require('../../assets/art/wreath.webp'), ink: require('../../assets/art/wreath-ink.webp'), small: require('../../assets/art/wreath-small.webp'),
   },
   roses: {
     id: 'roses', name: 'Rose Wreaths', by: 'Maker unknown, about 1850', w: 1200, h: 1190,
     about: 'Rings of red roses from a cotton, silk and wool quilt. The Metropolitan Museum of Art, New York, object 717635.',
     url: 'https://www.metmuseum.org/art/collection/search/717635',
-    color: require('../../assets/art/roses.webp'), ink: require('../../assets/art/roses-ink.webp'),
+    color: require('../../assets/art/roses.webp'), ink: require('../../assets/art/roses-ink.webp'), small: require('../../assets/art/roses-small.webp'),
   },
 };
 

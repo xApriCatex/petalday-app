@@ -23,11 +23,11 @@ name: First run colours the first piece
 - waitForAnimationToEnd
 - takeScreenshot: 02-first-day
 - scrollUntilVisible:
-    element: "Colour the first piece"
+    element: "Colou?r the first piece"
     direction: DOWN
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: "Colour the first piece"
+- tapOn: "Colou?r the first piece"
 - extendedWaitUntil:
     visible: "Fill it in"
     timeout: 15000

@@ -19,7 +19,7 @@ export type RestoreResult = 'restored' | 'none' | 'failed';
 
 /** What Pro adds, in the words the paywall and every "needs Pro" message use. */
 export const PRO_FEATURES = [
-  'Every piece of every picture, for the whole year and after it',
+  'Every piece of every picture: still one a day, with no limit on how many in all',
   `All ${PIC_IDS.length} pictures, as many at once as you like`,
 ] as const;
 

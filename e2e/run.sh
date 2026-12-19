@@ -126,8 +126,10 @@ driver_never_started() {
 }
 
 # The flows, in order (APP-CHECKLIST 43ag): every one must exist and run, and a flow file not in this list fails.
-FLOWS="01-first-piece 02-after-restart 03-other-screens 04-share"
+FLOWS="01-first-piece 02-after-restart 03-other-screens 04-share 05-another-picture"
 FAILED=0
+# The date the phone's clock showed when the first piece was coloured (the simulator uses the Mac's clock).
+DAY0="$(date +%F)"
 for X in "$HERE"/flows/*.yaml; do
   case " $FLOWS " in *" $(basename "$X" .yaml) "*) ;; *) echo "FAILED: flow $(basename "$X") is not in the list in run.sh"; FAILED=1 ;; esac
 done
@@ -193,12 +195,15 @@ for F in $FLOWS; do
     01-*)
       check_rows "holds the first piece of Trellis and its start day" "trellis|1|1;" "select (select id from item where kind = 'picture'), (select count(*) from item where kind = 'piece'), (select count(*) from item where kind = 'piece' and id = 'trellis:0')" || { FAILED=1; break; } ;;
     02-*)
-      check_rows "still holds that one piece" "1;" "select count(*) from item where kind = 'piece'" || FAILED=1 ;;
+      check_rows "still holds that one piece, with its date" "trellis:0|\"$DAY0\"|\"$DAY0\";" "select id, json, (select json from item where kind = 'picture' and id = 'trellis') from item where kind = 'piece'" || FAILED=1 ;;
     03-*)
       check_rows "unchanged after looking round" "1|1;" "select (select count(*) from item where kind = 'piece'), (select count(*) from item where kind = 'picture')" || FAILED=1 ;;
     04-*)
       # The share sheet is open now, so the picture file it offers is still there: it must be a real, full-size picture.
       python3 "$HERE/check_poster.py" "$(container)" || FAILED=1 ;;
+    05-*)
+      check_rows "holds a first piece of each of two pictures" "roses:0;trellis:0;" "select id from item where kind = 'piece' order by id" || FAILED=1
+      check_rows "has Rose Wreaths as the chosen picture" "\"roses\";" "select json from item where kind = 'setting' and id = 'active'" || FAILED=1 ;;
   esac
 done
 

@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { say } from '@/lib/words';
 import { F, S, themed, useC } from '@/theme';
 
 /** True at the phone's accessibility text sizes (1 is the default; the largest is past 3). Side-by-side layouts stack when true. */
@@ -43,22 +44,22 @@ export function Screen({ children, edges = ['top', 'left', 'right'], footer }: {
 
 export function Title({ children }: { children: ReactNode }) {
   const st = useSt();
-  return <Text style={st.title} accessibilityRole="header" maxFontSizeMultiplier={HEADING_MAX}>{children}</Text>;
+  return <Text style={st.title} accessibilityRole="header" maxFontSizeMultiplier={HEADING_MAX}>{say(children)}</Text>;
 }
 
 export function H2({ children }: { children: ReactNode }) {
   const st = useSt();
-  return <Text style={st.h2} accessibilityRole="header" maxFontSizeMultiplier={HEADING_MAX}>{children}</Text>;
+  return <Text style={st.h2} accessibilityRole="header" maxFontSizeMultiplier={HEADING_MAX}>{say(children)}</Text>;
 }
 
-export function Body({ style, ...p }: TextProps) {
+export function Body({ style, children, ...p }: TextProps) {
   const st = useSt();
-  return <Text {...p} style={[st.body, style]} />;
+  return <Text {...p} style={[st.body, style]}>{say(children)}</Text>;
 }
 
-export function Muted({ style, ...p }: TextProps) {
+export function Muted({ style, children, ...p }: TextProps) {
   const st = useSt();
-  return <Text {...p} style={[st.muted, style]} />;
+  return <Text {...p} style={[st.muted, style]}>{say(children)}</Text>;
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
@@ -68,7 +69,8 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
 
 type BtnProps = { label: string; onPress: () => void; kind?: 'primary' | 'quiet' | 'danger'; big?: boolean; hint?: string; disabled?: boolean };
 
-export function Button({ label, onPress, kind = 'primary', big, hint, disabled }: BtnProps) {
+export function Button({ label: british, onPress, kind = 'primary', big, hint, disabled }: BtnProps) {
+  const label = say(british);
   const st = useSt();
   const c = useC();
   const last = useRef(0);
@@ -84,7 +86,7 @@ export function Button({ label, onPress, kind = 'primary', big, hint, disabled }
       }}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={hint}
+      accessibilityHint={say(hint)}
       accessibilityState={{ disabled: !!disabled }} aria-disabled={!!disabled}
       disabled={!!disabled} // the web build ignores accessibilityState: aria-disabled is what it reads
       style={({ pressed }) => [st.btn, big && st.btnBig, kind === 'primary' ? st.btnPrimary : st.btnQuiet, disabled ? { opacity: 0.45 } : pressed && (kind === 'primary' ? { transform: [{ scale: 0.97 }] } : { opacity: 0.75 })]}>

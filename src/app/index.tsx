@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { notify } from '@/components/confirm';
-import { MOUNT, Painting, poster, useLayers } from '@/components/painting';
+import { Hung, type Layers, MOUNT, poster, useLayers } from '@/components/painting';
 import { Body, Button, Muted, Screen, Title } from '@/components/ui';
 import { useToday } from '@/lib/clock';
 import { longDate } from '@/lib/dates';
@@ -13,6 +13,7 @@ import { type PicId, PICTURES, PIECES } from '@/lib/pictures';
 import { usePro } from '@/lib/pro';
 import { shareBytes } from '@/lib/share';
 import { useData, yearUnreadable } from '@/lib/store';
+import { say } from '@/lib/words';
 import { freeLeft, progressOf } from '@/lib/year';
 
 export default function Today() {
@@ -20,11 +21,12 @@ export default function Today() {
   const day = useToday();
   const { pro } = usePro();
   const win = useWindowDimensions();
+  const pic = d.settings.active;
+  const p = progressOf(d, pic, day);
+  const layers = useLayers(pic, p.done);
   if (!d.settings.onboarded && !yearUnreadable()) return <Redirect href="/welcome" />;
 
-  const pic = d.settings.active;
   const info = PICTURES[pic];
-  const p = progressOf(d, pic, day);
   const tall = (win.height * 0.56 * info.w) / info.h; // a tall picture leaves room for the button
   const width = Math.round(Math.min(win.width - 32 - 2 * MOUNT, 600, tall));
   const left = freeLeft(d);
@@ -39,14 +41,14 @@ export default function Today() {
     <Screen>
       <Title>{head}</Title>
       <Body>{under}</Body>
-      <Pressable onPress={() => router.push('/look')} accessibilityRole="button" accessibilityLabel={`${info.name}, ${p.count} of ${PIECES} pieces coloured`}
+      <Pressable onPress={() => router.push('/look')} accessibilityRole="button" accessibilityLabel={say(`${info.name}, ${p.count} of ${PIECES} pieces coloured`)}
         accessibilityHint="Opens it full screen, to look closer or choose a piece">
-        <Painting id={pic} done={p.done} width={width} label={info.name} />
+        <Hung layers={layers} width={width} label={info.name} />
       </Pressable>
       {p.waiting ? <Button label={p.count ? 'Colour a piece' : 'Colour the first piece'} big onPress={() => router.push(pro || left ? '/colour' : '/pro')} /> : null}
       {!pro && !p.finished ? <Muted>{left ? `${left} of your ${FREE_PIECES} free pieces left.` : 'Your free pieces are used. Petalday Pro opens the rest of the year.'}</Muted> : null}
       <View style={{ gap: 10 }}>
-        {p.count ? <SharePicture pic={pic} done={p.done} finished={p.finished} /> : null}
+        {p.count ? <SharePicture pic={pic} layers={layers} finished={p.finished} /> : null}
         <Button label="Your year" kind="quiet" onPress={() => router.push('/year')} />
         <Button label="Choose a picture" kind="quiet" onPress={() => router.push('/pictures')} />
         <Button label="Settings" kind="quiet" onPress={() => router.push('/settings')} />
@@ -55,8 +57,7 @@ export default function Today() {
   );
 }
 
-function SharePicture({ pic, done, finished }: { pic: PicId; done: ReadonlySet<number>; finished: boolean }) {
-  const layers = useLayers(pic, done);
+function SharePicture({ pic, layers, finished }: { pic: PicId; layers: Layers; finished: boolean }) {
   const [busy, setBusy] = useState(false);
   const share = async () => {
     setBusy(true);

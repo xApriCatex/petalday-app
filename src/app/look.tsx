@@ -14,6 +14,7 @@ import { pieceAt } from '@/lib/hit';
 import { PICTURES, PIECES } from '@/lib/pictures';
 import { usePro } from '@/lib/pro';
 import { blockedBy, useData } from '@/lib/store';
+import { say } from '@/lib/words';
 import { progressOf } from '@/lib/year';
 import { S, themed, useC } from '@/theme';
 
@@ -44,6 +45,7 @@ export default function Look() {
   const zoom = useSharedValue(1);
   const x = useSharedValue(0); // how far the picture's middle has drifted from the screen's, in points
   const y = useSharedValue(0);
+  const pinching = useSharedValue(false); // two fingers own the picture: a drag already under way lets go
   const from = useSharedValue({ zoom: 1, x: 0, y: 0, fx: 0, fy: 0 });
   const transform = useDerivedValue(() => {
     const k = fit * zoom.get();
@@ -51,7 +53,7 @@ export default function Look() {
   }, [fit, box.w, box.h, w, h]);
 
   const pinch = Gesture.Pinch()
-    .onStart(e => { from.set({ zoom: zoom.get(), x: x.get(), y: y.get(), fx: e.focalX - box.w / 2, fy: e.focalY - box.h / 2 }); })
+    .onStart(e => { pinching.set(true); from.set({ zoom: zoom.get(), x: x.get(), y: y.get(), fx: e.focalX - box.w / 2, fy: e.focalY - box.h / 2 }); })
     .onUpdate(e => {
       const f = from.get();
       const z = Math.max(1, Math.min(MOST, f.zoom * e.scale));
@@ -59,9 +61,11 @@ export default function Look() {
       zoom.set(z);
       x.set(hold(f.fx - (f.fx - f.x) * k, w * fit * z, box.w));
       y.set(hold(f.fy - (f.fy - f.y) * k, h * fit * z, box.h));
-    });
+    })
+    .onFinalize(() => { pinching.set(false); });
   const pan = Gesture.Pan().maxPointers(1)
     .onChange(e => {
+      if (pinching.get()) return;
       x.set(hold(x.get() + e.changeX, w * fit * zoom.get(), box.w));
       y.set(hold(y.get() + e.changeY, h * fit * zoom.get(), box.h));
     });
@@ -82,7 +86,7 @@ export default function Look() {
     <SafeAreaView style={st.page} edges={['left', 'right', 'bottom']}>
       <GestureDetector gesture={Gesture.Simultaneous(pinch, pan, Gesture.Exclusive(twice, tap))}>
         <View style={{ flex: 1, overflow: 'hidden' }} testID="look" onLayout={e => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-          accessible accessibilityRole="image" accessibilityLabel={`${PICTURES[pic].name}, ${p.count} of ${PIECES} pieces coloured`}>
+          accessible accessibilityRole="image" accessibilityLabel={say(`${PICTURES[pic].name}, ${p.count} of ${PIECES} pieces coloured`)}>
           {box.w ? (
             <Canvas style={{ flex: 1 }}>
               <Group transform={transform}>
