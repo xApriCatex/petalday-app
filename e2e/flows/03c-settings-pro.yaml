@@ -1,0 +1,35 @@
+# Settings, then what Pro adds, what stays free, and Restore. Purchases cannot complete on the simulator: nothing is bought.
+appId: app.petalday
+name: Settings and Pro open
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Done for today"
+    timeout: 120000
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Save a backup"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 09-settings
+- scrollUntilVisible:
+    element: "Petalday Pro.*"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Petalday Pro.*"
+- extendedWaitUntil:
+    visible: "What Pro adds"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 10-pro
+- scrollUntilVisible:
+    element: "Restore purchase"
+    direction: DOWN
+    timeout: 15000

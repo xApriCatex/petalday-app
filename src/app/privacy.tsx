@@ -11,13 +11,13 @@ export default function Privacy() {
       <Body>The day you started each picture, the day you coloured each piece and your settings are saved in Petalday&apos;s own storage on this phone. If your phone makes its own backup (for example iCloud Backup), that backup includes them, under your Apple account&apos;s privacy terms.</Body>
 
       <H2>When anything leaves the phone</H2>
-      <Body>What you colour leaves only when you choose it: a picture you share or print, and a backup file you save. The one thing the app does by itself is ask Apple&apos;s store about your purchase, described below; nothing about your pictures goes with that. Shared files go wherever you pick in the share sheet. Petalday makes a temporary copy for the share sheet and deletes it when sharing ends, or at the next start if the app was closed first.</Body>
+      <Body>What you colour leaves only when you choose it: a picture you share or print, and a backup file you save. The one thing the app does by itself is ask Apple&apos;s store about your purchase, described below; nothing about your pictures goes with that. Shared files go wherever you pick in the share sheet. Petalday makes a temporary copy for the share sheet and deletes it when sharing ends, or at the next start if the app was closed first. A backup holds the day you started each picture, the day you coloured each piece, which picture you chose, whether you have seen the welcome page, and when the backup was saved.</Body>
 
       <H2>Links to the museum</H2>
       <Body>The button to see an original opens the museum&apos;s own web page in your browser, where the museum&apos;s privacy policy applies.</Body>
 
       <H2>Buying Pro</H2>
-      <Body>Petalday Pro is bought through Apple. Apple handles the payment; Petalday only learns whether this Apple account owns Pro, and remembers that in the phone&apos;s keychain and in a small file in its own storage, so Pro works offline. To check, the app asks Apple&apos;s store whether this account owns Pro, and for its price, when it starts and when you come back to it.</Body>
+      <Body>Petalday Pro is bought through Apple. Apple handles the payment; Petalday only learns whether this Apple account owns Pro, and remembers that in the phone&apos;s keychain and in a small file in its own storage, so Pro works offline. To check, the app asks Apple&apos;s store whether this account owns Pro, and for its price, when it starts, when you come back to it and when you open the Petalday Pro page.</Body>
 
       <H2>Ratings</H2>
       <Body>Now and then, after you have coloured some pieces, Petalday may ask Apple to show its standard rating prompt. Apple handles any rating you give; Petalday learns nothing about it.</Body>

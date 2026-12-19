@@ -1,0 +1,20 @@
+# The calendar.
+appId: app.petalday
+name: The year opens
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Done for today"
+    timeout: 120000
+- scrollUntilVisible:
+    element: "Your year"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Your year"
+- extendedWaitUntil:
+    visible: "Trellis, started.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 07-year

@@ -2,8 +2,8 @@
 appId: app.petalday
 name: The picture survives a restart
 ---
-- stopApp
-- launchApp
+- launchApp:
+    stopApp: false
 - extendedWaitUntil:
     visible: "Done for today"
     timeout: 120000

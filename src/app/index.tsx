@@ -3,18 +3,19 @@ import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
+import { attempt } from '@/components/attempt';
 import { notify } from '@/components/confirm';
 import { Hung, type Layers, MOUNT, poster, useLayers } from '@/components/painting';
-import { Body, Button, Muted, Screen, Title } from '@/components/ui';
+import { Body, Button, Muted, Screen, Title, useTap } from '@/components/ui';
 import { useToday } from '@/lib/clock';
 import { longDate } from '@/lib/dates';
 import { FREE_PIECES } from '@/lib/model';
 import { type PicId, PICTURES, PIECES } from '@/lib/pictures';
 import { usePro } from '@/lib/pro';
 import { shareBytes } from '@/lib/share';
-import { useData, yearUnreadable } from '@/lib/store';
+import { futureDaysToToday, useData, yearUnreadable } from '@/lib/store';
 import { say } from '@/lib/words';
-import { freeLeft, progressOf } from '@/lib/year';
+import { freeLeft, nextWords, progressOf } from '@/lib/year';
 
 export default function Today() {
   const d = useData();
@@ -24,6 +25,7 @@ export default function Today() {
   const pic = d.settings.active;
   const p = progressOf(d, pic, day);
   const layers = useLayers(pic, p.done);
+  const look = useTap(() => router.push('/look'));
   if (!d.settings.onboarded && !yearUnreadable()) return <Redirect href="/welcome" />;
 
   const info = PICTURES[pic];
@@ -34,18 +36,24 @@ export default function Today() {
   const head = p.finished ? 'Finished' : p.waiting === 0 ? 'Done for today' : p.count === 0 ? 'Your first piece'
     : p.waiting === 1 ? "Today's piece is waiting" : `${p.waiting} pieces are waiting`;
   const under = p.finished ? `${PIECES} pieces, ${longDate(p.started!)} to ${longDate(p.finishedOn!)}.`
-    : p.waiting === 0 ? `${p.count} of ${PIECES} coloured. The next piece comes tomorrow.`
+    : p.waiting === 0 ? `${p.count} of ${PIECES} coloured. ${nextWords(p, day)}`
     : p.count === 0 ? 'Colouring it starts your year. A day you miss waits for you.' : `${p.count} of ${PIECES} coloured.`;
 
   return (
     <Screen>
       <Title>{head}</Title>
       <Body>{under}</Body>
-      <Pressable onPress={() => router.push('/look')} accessibilityRole="button" accessibilityLabel={say(`${info.name}, ${p.count} of ${PIECES} pieces coloured`)}
+      <Pressable onPress={look} accessibilityRole="button" accessibilityLabel={say(`${info.name}, ${p.count} of ${PIECES} pieces coloured`)}
         accessibilityHint="Opens it full screen, to look closer or choose a piece">
         <Hung layers={layers} width={width} label={info.name} />
       </Pressable>
       {p.waiting ? <Button label={p.count ? 'Colour a piece' : 'Colour the first piece'} big onPress={() => router.push(pro || left ? '/colour' : '/pro')} /> : null}
+      {p.started && p.started > day ? (
+        <>
+          <Muted>This picture was started while the phone&apos;s date was ahead. If the date is right now, its days can be moved to today.</Muted>
+          <Button label="Move them to today" kind="quiet" onPress={() => { attempt(() => futureDaysToToday(day)); }} />
+        </>
+      ) : null}
       {!pro && !p.finished ? <Muted>{left ? `${left} of your ${FREE_PIECES} free pieces left.` : 'Your free pieces are used. Petalday Pro opens the rest of the year.'}</Muted> : null}
       <View style={{ gap: 10 }}>
         {p.count ? <SharePicture pic={pic} layers={layers} finished={p.finished} /> : null}

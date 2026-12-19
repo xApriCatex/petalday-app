@@ -69,21 +69,26 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
 
 type BtnProps = { label: string; onPress: () => void; kind?: 'primary' | 'quiet' | 'danger'; big?: boolean; hint?: string; disabled?: boolean };
 
+/** One action per tap burst: a double tap must not save twice or open a page twice. A double tap is under ~350 ms; a clock
+ * set back (negative gap) never blocks the next tap. */
+export function useTap(act: () => void): () => void {
+  const last = useRef(0);
+  return () => {
+    const now = Date.now();
+    if (now >= last.current && now - last.current < 450) return;
+    last.current = now;
+    act();
+  };
+}
+
 export function Button({ label: british, onPress, kind = 'primary', big, hint, disabled }: BtnProps) {
   const label = say(british);
   const st = useSt();
   const c = useC();
-  const last = useRef(0);
+  const tap = useTap(() => { if (!disabled) onPress(); });
   return (
     <Pressable
-      onPress={() => {
-        // One action per tap burst: a double tap on Save must not make two records.
-        const now = Date.now();
-        // A double tap is under ~350 ms. A clock set back (negative gap) never blocks the next tap.
-        if (disabled || (now >= last.current && now - last.current < 450)) return;
-        last.current = now;
-        onPress();
-      }}
+      onPress={tap}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={say(hint)}
@@ -136,8 +141,9 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
 export function Row({ label, value, onPress, danger, hint }: { label: string; value?: string; onPress: () => void; danger?: boolean; hint?: string }) {
   const st = useSt();
   const c = useC();
+  const tap = useTap(onPress);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label} accessibilityHint={hint}
+    <Pressable onPress={tap} accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label} accessibilityHint={hint}
       style={({ pressed }) => [st.row, pressed && { backgroundColor: c.cardHigh }]}>
       <Text style={[st.rowText, danger && { color: c.danger }]}>{label}</Text>
       <Text style={st.rowValue}>{value ?? '›'}</Text>

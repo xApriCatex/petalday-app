@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Body, H2, Screen } from '@/components/ui';
 import { useToday } from '@/lib/clock';
-import { daysInMonth, longDate, MONTHS } from '@/lib/dates';
+import { daysInMonth, longDate, monthTitle } from '@/lib/dates';
 import { parseKey } from '@/lib/model';
 import { artOf, PICTURES } from '@/lib/pictures';
 import { useData } from '@/lib/store';
@@ -47,7 +47,7 @@ export default function Year() {
         const days = Array.from({ length: n }, (_, i) => `${m}-${pad(i + 1)}`);
         const total = days.reduce((s, x) => s + (byDay.get(x)?.length ?? 0), 0);
         const on = days.flatMap((x, i) => { const c = byDay.get(x)?.length; return c ? [c > 1 ? `${i + 1} (${c} pieces)` : String(i + 1)] : []; });
-        const title = `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+        const title = monthTitle(m);
         return (
           <View key={m} style={{ gap: 8 }}>
             <H2>{title}</H2>
@@ -55,9 +55,9 @@ export default function Year() {
               {days.map((x, i) => {
                 const k = byDay.get(x);
                 return (
-                  <View key={x} style={[st.day, x === day && st.today, (x < started! || x > day) && !k && { opacity: 0.35 }]}>
-                    <View style={[st.dot, k ? { backgroundColor: k[0], borderColor: k[0] } : null]} />
-                    <Text style={st.num} maxFontSizeMultiplier={1.3}>{k && k.length > 1 ? `${i + 1} ·${k.length}` : i + 1}</Text>
+                  <View key={x} style={[st.day, x === day && st.today]}>
+                    <View style={[st.dot, (x < started! || x > day) && !k && { opacity: 0.35 }, k ? { backgroundColor: k[0], borderColor: k[0] } : null]} />
+                    <Text style={st.num} maxFontSizeMultiplier={1.3}>{k && k.length > 1 ? `${i + 1} ×${k.length}` : i + 1}</Text>
                   </View>
                 );
               })}

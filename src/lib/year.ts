@@ -1,5 +1,5 @@
 // The day's rule: one piece for each day since the picture was started. Days missed are never lost; they wait.
-import { daysBetween } from './dates';
+import { addDays, daysBetween, longDate } from './dates';
 import { type Data, FREE_PIECES, parseKey } from './model';
 import { type PicId, PIECES } from './pictures';
 
@@ -9,6 +9,8 @@ export type Progress = {
   started: string | null;
   /** Pieces that can be coloured now. */
   waiting: number;
+  /** The day the next piece comes, when nothing is waiting and the picture isn't finished. */
+  next: string | null;
   finished: boolean;
   /** The day the last piece was coloured, once finished. */
   finishedOn: string | null;
@@ -29,7 +31,14 @@ export function progressOf(d: Data, pic: PicId, todayIso: string): Progress {
   const days = started ? daysBetween(started, todayIso) + 1 : 1;
   const waiting = Math.max(0, Math.min(PIECES, days) - count);
   const finished = count >= PIECES;
-  return { done, count, started, waiting, finished, finishedOn: finished ? last : null };
+  const next = started && !waiting && !finished ? addDays(started, count) : null;
+  return { done, count, started, waiting, next, finished, finishedOn: finished ? last : null };
+}
+
+/** When the next piece comes, said truly: it is not always tomorrow (a phone whose date was once ahead). */
+export function nextWords(p: Pick<Progress, 'next'>, todayIso: string): string {
+  if (!p.next) return '';
+  return p.next <= addDays(todayIso, 1) ? 'The next piece comes tomorrow.' : `The next piece comes on ${longDate(p.next)}.`;
 }
 
 /** The next piece in the suggested order. */

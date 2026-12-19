@@ -31,5 +31,5 @@ const st = StyleSheet.create({
   text: { fontSize: 17, lineHeight: 23, color: MUTED },
   button: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 12, backgroundColor: ACCENT },
   pressed: { opacity: 0.8 },
-  buttonText: { fontSize: 17, fontWeight: '600', color: ON_ACCENT },
+  buttonText: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: ON_ACCENT },
 });

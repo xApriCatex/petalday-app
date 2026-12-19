@@ -7,6 +7,7 @@ pixels that differ clearly from the screen's own background colour. A screen tha
 splash colour) has almost none; every real Petalday screen has text. Prints every value; fails when an expected
 screenshot is missing or a screen is below the floor.
 """
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -15,8 +16,9 @@ from PIL import Image
 
 # A blank or splash-only screen is below 0.005; the sparsest real screen has a title, a picture outline and buttons.
 FLOOR = 0.01
-EXPECTED = ['01-welcome', '02-first-day', '03-colour-ready', '04-coloured', '05-done-today', '06-after-restart',
-            '07-year', '08-pictures', '09-settings', '10-pro', '11-look', '12-second-picture']
+# Every screenshot the flows take, read from the flows themselves so the two can't drift apart (43as).
+EXPECTED = sorted(n for f in (Path(__file__).parent / 'flows').glob('*.yaml')
+                  for n in re.findall(r'^- takeScreenshot: (\S+)$', f.read_text(encoding='utf-8'), re.M))
 
 
 def ink(path):
@@ -31,7 +33,7 @@ def ink(path):
 def main():
     folder = Path(sys.argv[1])
     found = {p.stem: p for p in folder.rglob('*.png') if 'driver-died' not in str(p)}  # a robot-driver retry's first try is not this run's screen
-    bad = []
+    bad = [] if EXPECTED else ['the flows take no screenshots']
     for name in EXPECTED:
         if name not in found:
             print(f'{name:26} MISSING')

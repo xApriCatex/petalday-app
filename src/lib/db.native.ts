@@ -6,6 +6,7 @@ import { checkData, type Data } from './model';
 import { dirUri, support } from './paths.native';
 
 export type Kind = 'picture' | 'piece' | 'setting';
+const LIST = { picture: 'started', piece: 'pieces', setting: 'settings' } as const;
 
 // Opened on the first read, not when this file loads: an open or upgrade that fails reaches the store's guarded read,
 // which shows "couldn't open your year" and refuses saves, instead of crashing the app at launch.
@@ -48,17 +49,24 @@ export const loadProblem = () => problem;
 
 export function loadAll(): Data {
   const d = open();
-  let unparsed = 0;
   const rows: Record<Kind, [string, unknown][]> = { picture: [], piece: [], setting: [] };
-  for (const r of d.getAllSync<{ kind: string; id: string; json: string }>('SELECT kind, id, json FROM item')) {
-    if (!(r.kind in rows)) { unparsed++; continue; }
-    try { rows[r.kind as Kind].push([r.id, JSON.parse(r.json)]); } catch { unparsed++; }
+  const damaged: { kind: string; id: string }[] = [];
+  for (const r of d.getAllSync<{ kind: string; id: string; json: string }>("SELECT kind, id, json FROM item WHERE kind NOT LIKE 'bad:%'")) {
+    try {
+      const v: unknown = JSON.parse(r.json);
+      if (!(r.kind in rows) || checkData({ [LIST[r.kind as Kind]]: { [r.id]: v } }).bad) throw new Error('damaged');
+      rows[r.kind as Kind].push([r.id, v]);
+    } catch { damaged.push(r); }
   }
-  const { data, bad } = checkData({
+  problem = damaged.length;
+  // Set aside once, still in the file: the notice is shown this time and not at every launch after it (43ec).
+  if (damaged.length) {
+    try { tx(() => damaged.forEach(r => d.runSync('UPDATE OR REPLACE item SET kind = ? WHERE kind = ? AND id = ?', `bad:${r.kind}`, r.kind, r.id))); }
+    catch (e) { console.warn('setting damaged rows aside', e); }
+  }
+  return checkData({
     started: Object.fromEntries(rows.picture), pieces: Object.fromEntries(rows.piece), settings: Object.fromEntries(rows.setting),
-  });
-  problem = bad + unparsed;
-  return data;
+  }).data;
 }
 
 export function put(kind: Kind, id: string, value: unknown) {
@@ -74,4 +82,5 @@ export function replaceAll(next: Data) {
     Object.entries(next.pieces).forEach(([k, v]) => put('piece', k, v));
     Object.entries(next.settings).forEach(([k, v]) => put('setting', k, v));
   });
+  problem = 0;
 }

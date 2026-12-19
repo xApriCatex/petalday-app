@@ -15,7 +15,7 @@ import { PICTURES, PIECES } from '@/lib/pictures';
 import { usePro } from '@/lib/pro';
 import { blockedBy, useData } from '@/lib/store';
 import { say } from '@/lib/words';
-import { progressOf } from '@/lib/year';
+import { nextWords, progressOf } from '@/lib/year';
 import { S, themed, useC } from '@/theme';
 
 const MOST = 8;
@@ -101,7 +101,7 @@ export default function Look() {
       <View style={st.foot}>
         {picked !== null && why !== 'finished' && why !== 'tomorrow'
           ? <Button label="Colour this piece" onPress={() => router.replace(why === 'pro' ? '/pro' : { pathname: '/colour', params: { piece: String(picked) } })} />
-          : <Muted style={{ textAlign: 'center' }}>{why === 'finished' ? 'Pinch to look closer.' : why === 'tomorrow' ? 'Pinch to look closer. The next piece comes tomorrow.' : 'Pinch to look closer. Tap a piece to choose it.'}</Muted>}
+          : <Muted style={{ textAlign: 'center' }}>{why === 'finished' ? 'Pinch to look closer.' : why === 'tomorrow' ? `Pinch to look closer. ${nextWords(p, day)}` : 'Pinch to look closer. Tap a piece to choose it.'}</Muted>}
       </View>
     </SafeAreaView>
   );

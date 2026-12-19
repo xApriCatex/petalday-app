@@ -1,0 +1,19 @@
+# The full-screen viewer, zoomed with a double tap.
+appId: app.petalday
+name: Look closer
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Done for today"
+    timeout: 120000
+- waitForAnimationToEnd
+- tapOn: "Trellis, 1 of 365.*"
+- extendedWaitUntil:
+    visible: "Pinch to look closer.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- doubleTapOn:
+    point: 50%,45%
+- waitForAnimationToEnd
+- takeScreenshot: 11-look

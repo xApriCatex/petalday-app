@@ -1,0 +1,7 @@
+# Not a test: run.sh starts the robot once with this before flow 01 and judges nothing by it, so the phone and the
+# robot's driver have settled first (APP-CHECKLIST 43fq). It never opens Petalday.
+appId: app.petalday
+name: Warm-up (judges nothing)
+---
+- waitForAnimationToEnd:
+    timeout: 3000

@@ -59,7 +59,21 @@ export const useNotices = (): Notice => useSyncExternalStore(subscribe, () => no
 export function dismissProblem() { setNotice({ problem: 0 }); commit({}); }
 export function setFlash(text: string) { setNotice({ flash: { text, at: Date.now() } }); commit({}); }
 
-export const NOTHING_WAITING = "Today's piece is already coloured. The next one comes tomorrow.";
+export const NOTHING_WAITING = 'Nothing is waiting to be coloured just now.';
+
+/** How many saved items were left out when the app started because they couldn't be read. */
+export const leftOut = () => db.loadProblem();
+
+/** Days saved while the phone's date was ahead are moved to today, so the next piece comes tomorrow again. */
+export function futureDaysToToday(todayIso: string) {
+  const started = { ...data.started };
+  const pieces = { ...data.pieces };
+  store(() => db.batch(() => {
+    for (const [k, v] of Object.entries(started)) if (v > todayIso) { started[k as PicId] = todayIso; db.put('picture', k, todayIso); }
+    for (const [k, v] of Object.entries(pieces)) if (v > todayIso) { pieces[k] = todayIso; db.put('piece', k, todayIso); }
+  }));
+  commit({ started, pieces });
+}
 
 /** Why a piece can't be coloured now, or null when it can. 'pro' means the free pieces are used up. */
 export function blockedBy(pic: PicId, todayIso: string, d: Data = data, pro = isPro()): 'pro' | 'tomorrow' | 'finished' | null {

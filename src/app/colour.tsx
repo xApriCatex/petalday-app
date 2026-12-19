@@ -3,7 +3,7 @@ import { Canvas, Group, Image, Mask, Path, Skia } from '@shopify/react-native-sk
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, type LayoutChangeEvent, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Easing, useDerivedValue, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,13 +12,14 @@ import { attempt } from '@/components/attempt';
 import { pathsOf, Scene, useLayers } from '@/components/painting';
 import { Body, Button, Muted } from '@/components/ui';
 import { currentDay, recheckDay, useToday } from '@/lib/clock';
+import { parseKey } from '@/lib/model';
 import { artOf, type PicId, PIECES } from '@/lib/pictures';
 import { usePro } from '@/lib/pro';
 import { maybeAskForRating } from '@/lib/rate';
 import { Rubbing } from '@/lib/rubbing';
 import { blockedBy, colourPiece, useData } from '@/lib/store';
 import { say } from '@/lib/words';
-import { progressOf, suggested } from '@/lib/year';
+import { nextWords, progressOf, suggested } from '@/lib/year';
 import { S, themed } from '@/theme';
 
 const BRUSH = 24; // half the brush's width, in points
@@ -28,27 +29,30 @@ export default function Colour() {
   const day = useToday();
   const { pro } = usePro();
   const pic = d.settings.active;
-  const asked = Number(useLocalSearchParams<{ piece?: string }>().piece ?? NaN);
+  const { piece } = useLocalSearchParams<{ piece?: string }>();
+  const asked = piece === undefined ? null : parseKey(`${pic}:${piece}`)?.i ?? -1; // -1: a link to a piece that doesn't exist
   const p = progressOf(d, pic, day);
-  const [chosen, setChosen] = useState<number | null>(() => (Number.isInteger(asked) && asked >= 0 && asked < PIECES && !p.done.has(asked) ? asked : suggested(p.done)));
+  const [chosen, setChosen] = useState<number | null>(() => (asked === -1 ? null : asked !== null && !p.done.has(asked) ? asked : suggested(p.done)));
   const why = blockedBy(pic, day, d, pro);
   const justDone = chosen !== null && p.done.has(chosen);
 
   // Nothing to colour (the link was old, or the free pieces ran out): say so or show Pro, never an empty page.
-  useEffect(() => { if (why === 'pro' && !justDone) router.replace('/pro'); }, [why, justDone]);
+  useEffect(() => { if (why === 'pro' && !justDone && asked !== -1) router.replace('/pro'); }, [why, justDone, asked]);
   if (chosen === null || (why && !justDone)) {
     return (
-      <SafeAreaView style={{ flex: 1, padding: S.l, gap: S.m, justifyContent: 'center' }} edges={['left', 'right', 'bottom']}>
-        <Body>{p.finished ? 'Every piece of this picture is coloured.' : "Today's piece is already coloured. The next one comes tomorrow."}</Body>
-        <Button label="Back to the picture" onPress={() => router.dismissTo('/')} />
+      <SafeAreaView style={{ flex: 1 }} edges={['left', 'right', 'bottom']}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, padding: S.l, gap: S.m, justifyContent: 'center' }}>
+          <Body>{asked === -1 ? 'There is no such piece in this picture.' : p.finished ? 'Every piece of this picture is coloured.' : `Today's piece is already coloured. ${nextWords(p, day)}`}</Body>
+          <Button label="Back to the picture" onPress={() => router.dismissTo('/')} />
+        </ScrollView>
       </SafeAreaView>
     );
   }
-  return <OnePiece key={`${pic}:${chosen}`} pic={pic} i={chosen} done={p.done} waiting={p.waiting} needsPro={why === 'pro'} onNext={() => setChosen(suggested(p.done))} />;
+  return <OnePiece key={`${pic}:${chosen}`} pic={pic} i={chosen} done={p.done} waiting={p.waiting} next={nextWords(p, day)} needsPro={why === 'pro'} onNext={() => setChosen(suggested(p.done))} />;
 }
 
-function OnePiece({ pic, i, done, waiting, needsPro, onNext }: {
-  pic: PicId; i: number; done: ReadonlySet<number>; waiting: number; needsPro: boolean; onNext: () => void;
+function OnePiece({ pic, i, done, waiting, next, needsPro, onNext }: {
+  pic: PicId; i: number; done: ReadonlySet<number>; waiting: number; next: string; needsPro: boolean; onNext: () => void;
 }) {
   const st = useSt();
   const art = artOf(pic);
@@ -141,7 +145,7 @@ function OnePiece({ pic, i, done, waiting, needsPro, onNext }: {
       <View style={st.foot}>
         {finished ? (
           <>
-            <Body style={st.mid}>{done.size >= PIECES ? 'That was the last piece. Your picture is finished.' : `Piece ${done.size} of ${PIECES}.${waiting ? '' : ' The next one comes tomorrow.'}`}</Body>
+            <Body style={st.mid}>{done.size >= PIECES ? 'That was the last piece. Your picture is finished.' : `Piece ${done.size} of ${PIECES}.${waiting ? '' : ` ${next}`}`}</Body>
             {waiting ? <Button label="Colour another" onPress={needsPro ? () => router.replace('/pro') : onNext} hint={`${waiting} waiting`} /> : null}
             <Button label="See the picture" kind={waiting ? 'quiet' : 'primary'} onPress={() => router.dismissTo('/')} />
           </>

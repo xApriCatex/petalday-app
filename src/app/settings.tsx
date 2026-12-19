@@ -1,6 +1,7 @@
 // Settings: backup (free both ways), Pro, privacy.
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
+import { useRef } from 'react';
 
 import { attempt } from '@/components/attempt';
 import { confirm, notify } from '@/components/confirm';
@@ -9,16 +10,30 @@ import { backupName, makeBackup, readBackup } from '@/lib/backup';
 import { today } from '@/lib/dates';
 import { usePro } from '@/lib/pro';
 import { pickText, shareText } from '@/lib/share';
-import { getData, READ_FAILED, replaceYear, retryRead, setFlash, yearUnreadable } from '@/lib/store';
+import { getData, leftOut, READ_FAILED, replaceYear, retryRead, setFlash, yearUnreadable } from '@/lib/store';
 
 const pieces = (n: number) => `${n} coloured ${n === 1 ? 'piece' : 'pieces'}`;
 
 export default function Settings() {
   const { pro } = usePro();
+  const saving = useRef(false);
   const save = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    try { await saveOnce(); } finally { saving.current = false; }
+  };
+  const saveOnce = async () => {
     // A year that couldn't be read is never saved as a backup: it would be an empty file that later restores over the real one.
     if (yearUnreadable() && !retryRead()) { notify("Couldn't save the backup", READ_FAILED); return; }
-    try { await shareText(makeBackup(getData()), backupName(today()), 'application/json'); }
+    const lost = leftOut();
+    if (lost && !(await confirm('Save without them?', `${lost === 1 ? 'One saved item' : `${lost} saved items`} couldn't be read when Petalday opened, so ${lost === 1 ? 'it' : 'they'} won't be in this backup.`, 'Save the rest'))) return;
+    try {
+      const d = getData();
+      const text = makeBackup(d);
+      // Read back as Restore would, dates aside, so a backup that couldn't be restored is never handed over.
+      if (readBackup(text, '9999-12-30').pieces !== Object.keys(d.pieces).length) throw new Error('The backup came out incomplete. Try again.');
+      await shareText(text, backupName(today()), 'application/json');
+    }
     catch (e) { notify("Couldn't save the backup", (e as Error).message); }
   };
   const restore = async () => {

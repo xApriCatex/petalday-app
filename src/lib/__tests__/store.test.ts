@@ -104,3 +104,20 @@ test('restoring replaces everything', () => {
   s.replaceYear({ started: { roses: DAY }, pieces: { 'roses:3': DAY }, settings: { active: 'roses', onboarded: true } });
   expect(fresh().s.getData()).toEqual({ started: { roses: DAY }, pieces: { 'roses:3': DAY }, settings: { active: 'roses', onboarded: true } });
 });
+
+test('days saved while the phone was ahead can be moved to today, and are saved so', () => {
+  const { s } = fresh();
+  s.colourPiece('trellis', 0, addDays(DAY, 400));
+  s.futureDaysToToday(DAY);
+  expect(saved()).toMatchObject({ started: { trellis: DAY }, pieces: { 'trellis:0': DAY } });
+  s.colourPiece('trellis', 1, addDays(DAY, 1));
+  expect(Object.keys(s.getData().pieces)).toHaveLength(2);
+});
+
+test('a damaged item is reported at one start, not at every one', () => {
+  mem[KEY] = JSON.stringify({ started: { trellis: DAY }, pieces: { 'trellis:0': DAY, 'trellis:999': DAY }, settings: {} });
+  expect(fresh().s.leftOut()).toBe(1);
+  const again = fresh().s;
+  expect(again.leftOut()).toBe(0);
+  expect(Object.keys(again.getData().pieces)).toEqual(['trellis:0']);
+});

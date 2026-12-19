@@ -125,8 +125,21 @@ driver_never_started() {
   [ -n "$L" ] && tail -3 "$L" | grep -q "XCUITest driver status check"
 }
 
+# The Mac closes the app between flows, never the robot's own close, which can take its driver down (43ge).
+close_app() {
+  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do pgrep -f "\.app/$NAME\$" >/dev/null || return 0; sleep 0.5; done
+  echo "FAILED: the app was still running 10 s after it was closed"; return 1
+}
+
+# One warm-up start of the robot, judged by nothing, so flow 01 meets a settled phone (43fq). It has its own time limit.
+maestro --device "$UDID" test "$HERE/warmup.yaml" --debug-output="$OUT/warmup" --flatten-debug-output >"$OUT/warmup.txt" 2>&1 &
+WARM=$!
+for _ in $(seq 1 300); do kill -0 "$WARM" 2>/dev/null || break; sleep 1; done
+if kill -0 "$WARM" 2>/dev/null; then kill "$WARM" 2>/dev/null; echo "Robot warm-up: gave up after 5 minutes"; else echo "Robot warm-up: done"; fi
+
 # The flows, in order (APP-CHECKLIST 43ag): every one must exist and run, and a flow file not in this list fails.
-FLOWS="01-first-piece 02-after-restart 03-other-screens 04-share 05-another-picture"
+FLOWS="01-first-piece 02-after-restart 03a-year 03b-pictures 03c-settings-pro 04-share 05-look 06-another-picture"
 FAILED=0
 # The date the phone's clock showed when the first piece was coloured (the simulator uses the Mac's clock).
 DAY0="$(date +%F)"
@@ -154,6 +167,7 @@ for F in $FLOWS; do
   echo "==== $F ===="
   if [ ! -f "$FLOW" ]; then echo "FAILED: flow $F.yaml is missing"; FAILED=1; continue; fi
   for TRY in 1 2; do
+    close_app || { FAILED=1; CODE=1; break; }
     maestro --device "$UDID" test "$FLOW" \
       --test-output-dir="$OUT/$F" --debug-output="$OUT/$F/debug" --flatten-debug-output \
       --format=JUNIT --output="$OUT/$F.xml" 2>&1 | tee "$OUT/$F.console"
@@ -196,12 +210,12 @@ for F in $FLOWS; do
       check_rows "holds the first piece of Trellis and its start day" "trellis|1|1;" "select (select id from item where kind = 'picture'), (select count(*) from item where kind = 'piece'), (select count(*) from item where kind = 'piece' and id = 'trellis:0')" || { FAILED=1; break; } ;;
     02-*)
       check_rows "still holds that one piece, with its date" "trellis:0|\"$DAY0\"|\"$DAY0\";" "select id, json, (select json from item where kind = 'picture' and id = 'trellis') from item where kind = 'piece'" || FAILED=1 ;;
-    03-*)
+    03*|05-*)
       check_rows "unchanged after looking round" "1|1;" "select (select count(*) from item where kind = 'piece'), (select count(*) from item where kind = 'picture')" || FAILED=1 ;;
     04-*)
       # The share sheet is open now, so the picture file it offers is still there: it must be a real, full-size picture.
       python3 "$HERE/check_poster.py" "$(container)" || FAILED=1 ;;
-    05-*)
+    06-*)
       check_rows "holds a first piece of each of two pictures" "roses:0;trellis:0;" "select id from item where kind = 'piece' order by id" || FAILED=1
       check_rows "has Rose Wreaths as the chosen picture" "\"roses\";" "select json from item where kind = 'setting' and id = 'active'" || FAILED=1 ;;
   esac

@@ -22,7 +22,7 @@ function read(): Data {
   const { data, bad } = !parsed || typeof parsed !== 'object' ? { data: blank(), bad: 1 } : checkData(parsed);
   if (bad) {
     problem = Math.max(problem, bad);
-    try { if (!storage()?.getItem(RESCUE_KEY)) storage()?.setItem(RESCUE_KEY, raw); } catch { /* nowhere to keep it */ }
+    try { if (!storage()?.getItem(RESCUE_KEY)) storage()?.setItem(RESCUE_KEY, raw); write(data); } catch { /* nowhere to keep it */ }
   }
   return data;
 }
@@ -47,4 +47,5 @@ export function put(kind: Kind, id: string, value: unknown) {
 
 export function replaceAll(next: Data) {
   batch(() => { Object.assign(pending!, JSON.parse(JSON.stringify(next))); });
+  problem = 0;
 }

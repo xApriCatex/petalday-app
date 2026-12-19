@@ -1,27 +1,12 @@
-# The full-screen viewer opens, then another picture is chosen and its first piece filled in with the button.
-# run.sh then checks both pictures' pieces are in the database.
+# Another picture is chosen and its first piece filled in with the button; run.sh then checks both pictures' pieces.
 appId: app.petalday
-name: Look closer, then start another picture
+name: Start another picture
 ---
-- stopApp
-- launchApp
+- launchApp:
+    stopApp: false
 - extendedWaitUntil:
     visible: "Done for today"
-    timeout: 60000
-- waitForAnimationToEnd
-- tapOn: "Trellis, 1 of 365.*"
-- extendedWaitUntil:
-    visible: "Pinch to look closer.*"
-    timeout: 15000
-- doubleTapOn:
-    point: 50%,45%
-- waitForAnimationToEnd
-- takeScreenshot: 11-look
-- stopApp
-- launchApp
-- extendedWaitUntil:
-    visible: "Done for today"
-    timeout: 60000
+    timeout: 120000
 - scrollUntilVisible:
     element: "Choose a picture"
     direction: DOWN

@@ -2,8 +2,8 @@
 appId: app.petalday
 name: Share the picture so far
 ---
-- stopApp
-- launchApp
+- launchApp:
+    stopApp: false
 - extendedWaitUntil:
     visible: "Done for today"
     timeout: 60000
