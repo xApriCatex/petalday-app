@@ -125,6 +125,29 @@ driver_never_started() {
   [ -n "$L" ] && tail -3 "$L" | grep -q "XCUITest driver status check"
 }
 
+# A crash report written since this run began: then a failure is the app's, whatever else died with it (43gd).
+crashed() { sleep 5; [ -n "$(find "$HOME/Library/Logs/DiagnosticReports" -type f -newer "$OUT/.started" -iname "*$NAME*" 2>/dev/null)" ]; }
+booted() { xcrun simctl list devices | grep "$UDID" | grep -q "(Booted)"; }
+driver_died() { grep -rqs -e "DeviceUnreachableException" -e "Device became unreachable" -e "IOSDriverTimeoutException" -e "iOS driver not ready in time" "$OUT/$F" "$OUT/$F.console"; }
+# The picture of the phone taken at the failure (stood) was read and shows more than a plain colour.
+content() { python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import check_shots as c; sys.exit(0 if c.ink(sys.argv[2]) >= c.FLOOR else 1)' "$HERE" "$OUT/$F-at-failure.png" 2>/dev/null; }
+yn() { if "$@" >/dev/null; then echo yes; else echo no; fi; }
+# What the app and the phone were doing when a flow failed, kept before any retry (43gv). From Cratebox.
+stood() {
+  rm -f "$OUT/$F-at-failure.png"  # never an earlier try's picture: no picture proves nothing
+  xcrun simctl io "$UDID" screenshot "$OUT/$F-at-failure.png" >/dev/null 2>&1 || true
+  local PID; PID="$(pgrep -f "\.app/$NAME\$" | head -1)"
+  if [ -n "$PID" ]; then
+    echo "The app was running (pid $PID); where its threads stood: $F-where-the-app-stood.txt"
+    sample "$PID" 3 -file "$OUT/$F-where-the-app-stood.txt" >/dev/null 2>&1 || true
+    awk '/Call graph:/{on=1} on' "$OUT/$F-where-the-app-stood.txt" 2>/dev/null | head -45 || true
+  else
+    echo "The app was not running when the flow failed."
+  fi
+}
+# The rule on running a failed flow again is judged on hand-made cases first, ones that must not be repeated included.
+python3 "$HERE/retry_rule.py" --selftest || { echo "ROBOT RUN FAILED: retry_rule.py misjudged its samples"; exit 1; }
+
 # The Mac closes the app between flows, never the robot's own close, which can take its driver down (43ge).
 close_app() {
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
@@ -166,17 +189,23 @@ for F in $FLOWS; do
   FLOW="$HERE/flows/$F.yaml"
   echo "==== $F ===="
   if [ ! -f "$FLOW" ]; then echo "FAILED: flow $F.yaml is missing"; FAILED=1; continue; fi
+  VERDICT=fail
   for TRY in 1 2; do
     close_app || { FAILED=1; CODE=1; break; }
     maestro --device "$UDID" test "$FLOW" \
       --test-output-dir="$OUT/$F" --debug-output="$OUT/$F/debug" --flatten-debug-output \
       --format=JUNIT --output="$OUT/$F.xml" 2>&1 | tee "$OUT/$F.console"
     CODE=${PIPESTATUS[0]}  # the console is kept: a driver that never starts leaves its words only there
-    # Maestro's own helper on the phone dying (the phone still up, "Device became unreachable") is the robot's fault,
-    # not the app's: that one flow runs once more and its second result counts.
-    if [ $CODE -ne 0 ] && [ $TRY = 1 ] && { { grep -rqs -e "DeviceUnreachableException" -e "Device became unreachable" -e "IOSDriverTimeoutException" -e "iOS driver not ready in time" "$OUT/$F" "$OUT/$F.console" || python3 "$HERE/blank_view.py" "$OUT/$F"; } || driver_never_started; } \
-       && xcrun simctl list devices | grep "$UDID" | grep -q "(Booted)"; then
-      echo "ROBOT DRIVER DIED during $F (the phone is still up): running $F once more; first try kept in $F-driver-died"
+    [ $CODE -ne 0 ] || break
+    stood
+    # Whose fault: retry_rule.py says "again" (this flow once more), "rerun" (the whole run, from a wiped phone) or "fail".
+    VERDICT="$(python3 "$HERE/retry_rule.py" try=$TRY earlier_failure=$FAILED crashed=$(yn crashed) booted=$(yn booted) \
+      driver_died=$(yn driver_died) never_started=$(yn driver_never_started) \
+      blank=$(yn python3 "$HERE/blank_view.py" "$OUT/$F") content=$(yn content) untouched=$(yn python3 "$HERE/nothing_done.py" "$OUT/$F"))"
+    echo "Verdict on $F: $VERDICT"
+    if [ "$VERDICT" = again ]; then
+      echo "ROBOT DRIVER DIED before $F had done anything (the phone is still up): running $F once more; first try kept in $F-driver-died"
+      mv "$OUT/$F-at-failure.png" "$OUT/$F-driver-died-at-failure.png" 2>/dev/null
       mv "$OUT/$F" "$OUT/$F-driver-died"; mv "$OUT/$F.xml" "$OUT/$F-driver-died.xml" 2>/dev/null
       continue
     fi
@@ -187,19 +216,11 @@ for F in $FLOWS; do
     echo "FAILED: $F (exit $CODE)."
     # The simulated phone or the robot's driver dying mid-flow is the Mac's fault, not the app's (APP-CHECKLIST 43fl):
     # exit 75 so the workflow may start once more from a wiped phone. Every other failure stays a failure.
-    if ! xcrun simctl list devices | grep "$UDID" | grep -q "(Booted)" ||
-       { grep -rqs -e "DeviceUnreachableException" -e "Device became unreachable" -e "IOSDriverTimeoutException" -e "iOS driver not ready in time" "$OUT/$F" "$OUT/$F.console" || python3 "$HERE/blank_view.py" "$OUT/$F"; } || driver_never_started; then
+    if [ "${VERDICT:-fail}" = rerun ]; then
       echo "SIMULATOR DIED during $F: the phone or the robot's driver on it stopped answering, so this run proves nothing either way."
       exit 75
     fi
-    xcrun simctl io "$UDID" screenshot "$OUT/$F-at-failure.png" >/dev/null 2>&1 || true
     python3 "$HERE/failure_report.py" "$OUT/$F" "$UDID" || true
-    PID="$(pgrep -f "\.app/$NAME\$" | head -1)"
-    if [ -n "$PID" ]; then
-      sample "$PID" 3 -file "$OUT/$F-where-the-app-stood.txt" 2>&1 | tail -2 || true
-    else
-      echo "The app was not running when the flow failed."
-    fi
     # Every later flow needs the piece from 01.
     case "$F" in 01-*) break ;; esac
     continue

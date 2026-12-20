@@ -20,9 +20,9 @@ export function useBigText() {
 /** Headings stop growing at this multiple so a word still fits on a line; body text and buttons grow fully. */
 /** The time now, redrawn every `ms` (screens must not read the clock while drawing, or a redraw changes what they show). */
 export function useClock(ms: number): number {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
+    const t = setInterval(() => setNow(performance.now()), ms);
     return () => clearInterval(t);
   }, [ms]);
   return now;
@@ -72,10 +72,10 @@ type BtnProps = { label: string; onPress: () => void; kind?: 'primary' | 'quiet'
 /** One action per tap burst: a double tap must not save twice or open a page twice. A double tap is under ~350 ms; a clock
  * set back (negative gap) never blocks the next tap. */
 export function useTap(act: () => void): () => void {
-  const last = useRef(0);
+  const last = useRef(-Infinity);
   return () => {
-    const now = Date.now();
-    if (now >= last.current && now - last.current < 450) return;
+    const now = performance.now(); // never set back, unlike the phone's own clock
+    if (now - last.current < 450) return;
     last.current = now;
     act();
   };

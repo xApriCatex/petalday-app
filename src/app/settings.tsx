@@ -16,13 +16,14 @@ const pieces = (n: number) => `${n} coloured ${n === 1 ? 'piece' : 'pieces'}`;
 
 export default function Settings() {
   const { pro } = usePro();
-  const saving = useRef(false);
+  const saving = useRef(0), asked = useRef(0); // the number of the save that is running (0: none); only it may end itself
   const save = async () => {
     if (saving.current) return;
-    saving.current = true;
-    try { await saveOnce(); } finally { saving.current = false; }
+    const mine = saving.current = ++asked.current;
+    const free = () => { if (saving.current === mine) saving.current = 0; };
+    try { await saveOnce(free); } finally { free(); }
   };
-  const saveOnce = async () => {
+  const saveOnce = async (free: () => void) => {
     // A year that couldn't be read is never saved as a backup: it would be an empty file that later restores over the real one.
     if (yearUnreadable() && !retryRead()) { notify("Couldn't save the backup", READ_FAILED); return; }
     try {
@@ -32,7 +33,7 @@ export default function Settings() {
       const text = makeBackup(d);
       // Read back as Restore would, so a backup that couldn't be restored is never handed over.
       if (readBackup(text).pieces !== Object.keys(d.pieces).length) throw new Error('The backup came out incomplete. Try again.');
-      await shareText(text, backupName(today()), 'application/json');
+      await shareText(text, backupName(today()), 'application/json', undefined, undefined, free); // the sheet is up: one that never answers cannot lock this
     }
     catch (e) { notify("Couldn't save the backup", (e as Error).message); }
   };

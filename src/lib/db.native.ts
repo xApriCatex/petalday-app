@@ -62,9 +62,10 @@ export function loadAll(): Data {
   }
   problem = damaged.length;
   stuck = [];
+  // Each damaged copy gets a name of its own, so a second one never replaces the first (43eg).
   // Set aside once, still in the file: the notice is shown this time and not at every launch after it (43ec).
   if (damaged.length) {
-    try { tx(() => damaged.forEach(r => d.runSync('UPDATE OR REPLACE item SET kind = ? WHERE kind = ? AND id = ?', `bad:${r.kind}`, r.kind, r.id))); }
+    try { tx(() => damaged.forEach(r => d.runSync("UPDATE item SET kind = ?, id = id || '~' || hex(randomblob(6)) WHERE kind = ? AND id = ?", `bad:${r.kind}`, r.kind, r.id))); }
     catch (e) { console.warn('setting damaged rows aside', e); stuck = damaged; }
   }
   return checkData({
@@ -72,10 +73,17 @@ export function loadAll(): Data {
   }).data;
 }
 
+/** The item a set-aside row was: its id before the "~". */
+const WAS = "substr(b.id, 1, instr(b.id || '~', '~') - 1)";
+
 /** Damaged rows still set aside, less any coloured again since: what a backup would leave out, at any start. */
-export const setAside = () => stuck.filter(r => open().getFirstSync<{ json: string }>('SELECT json FROM item WHERE kind = ? AND id = ?', r.kind, r.id)?.json === r.json).length
-  + (open().getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM item b WHERE b.kind LIKE 'bad:%'
-  AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = b.id)`)?.n ?? 0);
+export function setAside() {
+  const d = open(), lost = new Set<string>(); // each item once, however many damaged copies of it there are
+  for (const r of stuck) if (d.getFirstSync<{ json: string }>('SELECT json FROM item WHERE kind = ? AND id = ?', r.kind, r.id)?.json === r.json) lost.add(`bad:${r.kind} ${r.id}`);
+  for (const r of d.getAllSync<{ was: string }>(`SELECT b.kind || ' ' || ${WAS} AS was FROM item b WHERE b.kind LIKE 'bad:%'
+    AND NOT EXISTS (SELECT 1 FROM item g WHERE 'bad:' || g.kind = b.kind AND g.id = ${WAS})`)) lost.add(r.was);
+  return lost.size;
+}
 
 export function put(kind: Kind, id: string, value: unknown) {
   open().runSync('INSERT OR REPLACE INTO item (kind, id, json) VALUES (?, ?, ?)', kind, id, JSON.stringify(value));

@@ -1,6 +1,6 @@
 // Today: the picture so far, and the piece that is waiting.
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
@@ -67,11 +67,14 @@ export default function Today() {
 
 function SharePicture({ pic, layers, finished }: { pic: PicId; layers: Layers; finished: boolean }) {
   const [busy, setBusy] = useState(false);
+  const job = useRef(0); // only the newest share may free the button
   const share = async () => {
+    const mine = ++job.current;
+    const free = () => { if (mine === job.current) setBusy(false); };
     setBusy(true);
-    try { await shareBytes(await poster(layers), `petalday-${pic}.jpg`, 'image/jpeg', 'public.jpeg'); }
+    try { await shareBytes(await poster(layers), `petalday-${pic}.jpg`, 'image/jpeg', 'public.jpeg', free); }
     catch (e) { notify("Couldn't share the picture", (e as Error).message); }
-    setBusy(false);
+    free();
   };
   return <Button label={busy ? 'Making the picture…' : finished ? 'Save or print the poster' : 'Share it so far'} kind={finished ? 'primary' : 'quiet'} disabled={busy} onPress={() => { void share(); }} />;
 }

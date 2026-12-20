@@ -12,7 +12,7 @@ const problemText = (k: number) =>
   `${k === 1 ? 'One saved item' : `${k} saved items`} couldn't be read and ${k === 1 ? 'is' : 'are'} left out.`;
 
 /** Fresh for `ms` after it was made; one stamped in the future (the clock moved back) does not stick. */
-const fresh = (at: number, now: number, ms: number) => at <= now + 2000 && now - at < ms;
+const fresh = (at: number, now: number, ms: number) => now - at < ms;
 
 /** One instance, in the root layout, speaks each message; `silent` copies (inside a sheet that covers the root) only show it, so VoiceOver never hears a message twice. */
 export function Notices({ silent }: { silent?: boolean } = {}) {

@@ -14,11 +14,10 @@ export const READ_FAILED = "Petalday couldn't open your year, so it isn't saving
 export const READ_BACK = 'Your year is back. Nothing was changed; please do that again.';
 
 let readFailed = false;
-let justRecovered = false;
 
 function store<T>(step: () => T): T {
-  if (readFailed && !retryRead()) throw new Error(READ_FAILED);
-  if (justRecovered) { justRecovered = false; throw new Error(READ_BACK); }
+  // This change was made on the empty stand-in, so it is refused even when the year comes back now.
+  if (readFailed) throw new Error(retryRead() ? READ_BACK : READ_FAILED);
   try { return step(); } catch (e) { console.warn('storage', e); throw new Error(SAVE_FAILED); }
 }
 
@@ -31,7 +30,7 @@ const listeners = new Set<() => void>();
 export function retryRead(): boolean {
   if (!readFailed) return true;
   try { data = db.loadAll(); } catch { return false; }
-  readFailed = false; justRecovered = true;
+  readFailed = false;
   setNotice({ readFailed: false, problem: db.loadProblem() });
   listeners.forEach(l => l());
   return true;
@@ -58,7 +57,7 @@ let notice: Notice = { flash: null, problem: readFailed ? 0 : db.loadProblem(), 
 function setNotice(n: Partial<Notice>) { notice = { ...notice, ...n }; }
 export const useNotices = (): Notice => useSyncExternalStore(subscribe, () => notice, () => notice);
 export function dismissProblem() { setNotice({ problem: 0 }); commit({}); }
-export function setFlash(text: string) { setNotice({ flash: { text, at: Date.now() } }); commit({}); }
+export function setFlash(text: string) { setNotice({ flash: { text, at: performance.now() } }); commit({}); }
 
 export const NOTHING_WAITING = 'Nothing is waiting to be coloured just now.';
 
@@ -125,5 +124,6 @@ export function replaceYear(backup: Data) {
   if (used > Object.keys(backup.pieces).length) settings.used = used;
   const next: Data = { ...backup, settings };
   store(() => db.replaceAll(next));
+  setNotice({ problem: 0 }); // what could not be read has been replaced
   commit(next);
 }

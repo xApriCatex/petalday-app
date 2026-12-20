@@ -56,3 +56,17 @@ test('a restore that fails halfway changes nothing; the same one twice gives the
   expect(launch().loadAll()).toEqual(next);
   expect(a.setAside()).toBe(0);
 });
+
+test('43eg: a second damaged copy never replaces the first, and the item is counted once', () => {
+  mockDb.exec('DELETE FROM item');
+  for (const torn of ['{first', '{second']) {
+    launch().loadAll();
+    mockDb.exec(`INSERT INTO item VALUES ('piece', 'trellis:0', '${torn}')`);
+    launch().loadAll();
+  }
+  expect(mockDb.prepare("SELECT json FROM item WHERE kind = 'bad:piece' ORDER BY json").all().map((r: { json: string }) => r.json)).toEqual(['{first', '{second']);
+  const b = launch(); b.loadAll();
+  expect(b.setAside()).toBe(1);
+  b.put('piece', 'trellis:0', '2026-12-20');
+  expect(b.setAside()).toBe(0);
+});

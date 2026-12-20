@@ -1,6 +1,7 @@
 // Browser preview versions: the backup downloads, and restore uses the browser's file chooser.
-export async function shareText(text: string, name: string, mimeType: string, stillAllowed?: () => boolean, refusal = 'This can no longer be shared.') {
+export async function shareText(text: string, name: string, mimeType: string, stillAllowed?: () => boolean, refusal = 'This can no longer be shared.', opening?: () => void) {
   if (stillAllowed && !stillAllowed()) throw new Error(refusal);
+  opening?.();
   const url = URL.createObjectURL(new Blob([text], { type: mimeType }));
   const a = document.createElement('a');
   a.href = url;
@@ -9,7 +10,8 @@ export async function shareText(text: string, name: string, mimeType: string, st
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function shareBytes(bytes: Uint8Array, name: string, mimeType: string, _UTI: string) {
+export async function shareBytes(bytes: Uint8Array, name: string, mimeType: string, _UTI: string, opening?: () => void) {
+  opening?.();
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mimeType }));
   const a = document.createElement('a');
   a.href = url;
