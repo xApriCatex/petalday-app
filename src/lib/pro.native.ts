@@ -517,6 +517,7 @@ function found(wasPro: boolean): RestoreResult {
 }
 
 async function doRestore(dropped: () => boolean, wasPro: boolean): Promise<RestoreResult> {
+  const beforeSync = reported;
   const wasWaiting = state.status === 'waiting';
   set({ busy: true, error: null });
   try {
@@ -525,7 +526,6 @@ async function doRestore(dropped: () => boolean, wasPro: boolean): Promise<Resto
       if (!iap || nativeBroken) set({ error: STORE_MISSING });
       return 'failed';
     }
-    const beforeSync = reported;
     let synced = true;
     try {
       await iap.restorePurchases();

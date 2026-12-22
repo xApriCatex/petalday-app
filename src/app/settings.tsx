@@ -49,7 +49,7 @@ export default function Settings() {
     const mine = ++picker.current;
     setPicking(true);
     try {
-      const text = await pickText();
+      const text = await pickText(() => mine === picker.current);
       if (mine !== picker.current) return;
       setPicking(false);
       if (text === null) return;
@@ -69,7 +69,7 @@ export default function Settings() {
       <Group>
         <Row label="Save a backup" onPress={() => { void save(); }} hint="A small file with every piece and day" />
         {picking ? (
-          <Row label="Waiting for the file. Stop waiting" onPress={() => { picker.current++; setPicking(false); }} />
+          <Row label="Stop waiting for the file" onPress={() => { picker.current++; setPicking(false); }} />
         ) : (
           <Row label="Restore from a backup" onPress={() => { void restore(); }} hint="Replaces what is on this phone with what is in the file" />
         )}

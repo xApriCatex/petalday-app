@@ -11,7 +11,13 @@ jest.mock('../../lib/share', () => ({ pickText: jest.fn(), shareText: jest.fn() 
 jest.mock('../../lib/store', () => ({ getData: jest.fn(), yearUnreadable: () => false, leftOut: () => 2 }));
 jest.mock('../confirm', () => ({ confirm: jest.fn(), notify: jest.fn() }));
 
-beforeEach(() => { jest.clearAllMocks(); jest.mocked(getData).mockReturnValue(blank()); });
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(getData).mockReturnValue(blank());
+  let time = 0;
+  jest.spyOn(performance, 'now').mockImplementation(() => time += 500); // separate taps
+});
+afterEach(() => { jest.restoreAllMocks(); });
 
 test('43hk: stop waiting, try again and ignore the first file', async () => {
   let answer!: (text: string) => void;

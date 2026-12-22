@@ -65,13 +65,13 @@ export const READ_FAILED = "Petalday couldn't read that file. Nothing was change
  * Lets the user pick a backup file; returns its text, or null if they cancelled. The phone itself allows one picker at a
  * time, and a second request while one is still out ends in words, never in silence (43ce, 43hk).
  */
-export async function pickText(): Promise<string | null> {
+export async function pickText(stillWanted = () => true): Promise<string | null> {
   let r: DocumentPicker.DocumentPickerResult;
   try { r = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'public.json', '*/*'], copyToCacheDirectory: true }); }
   catch (e) { console.warn('backup picker', e); throw new AppError(PICK_FAILED); }
   if (r.canceled || !r.assets?.[0]) return null;
   const f = new File(r.assets[0].uri);
-  try { return f.textSync(); }
+  try { return stillWanted() ? f.textSync() : null; }
   catch (e) { console.warn('backup read', e); throw new AppError(READ_FAILED); }
   finally { try { if (f.exists) f.delete(); } catch { /* as above */ } }
 }

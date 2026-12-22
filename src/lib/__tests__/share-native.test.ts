@@ -1,14 +1,18 @@
 // Sharing a file: the button is freed as the sheet goes up, and the file stays until the sheet has closed.
-import { shareBytes, shareText } from '../share.native';
+import { pickText, shareBytes, shareText } from '../share.native';
 
 const mockLog: string[] = [];
 const mockSheet = { close: () => {} };
-jest.mock('expo-document-picker', () => ({}));
+jest.mock('expo-document-picker', () => ({ getDocumentAsync: async () => ({ canceled: false, assets: [{ uri: 'file:///copy' }] }) }));
 jest.mock('expo-sharing', () => ({ shareAsync: () => { mockLog.push('sheet'); return new Promise<void>(r => { mockSheet.close = r; }); } }));
 jest.mock('expo-file-system', () => ({
   Paths: { cache: 'cache' },
   Directory: class { exists = true; create() {} delete() { mockLog.push('deleted'); } },
-  File: class { uri = 'file:///x'; create() {} async write() { mockLog.push('written'); } },
+  File: class {
+    exists = true;
+    delete() { mockLog.push('deleted'); }
+    textSync() { mockLog.push('read'); return 'copy'; }
+    uri = 'file:///x'; create() {} async write() { mockLog.push('written'); } },
 }));
 const tick = () => new Promise(r => setTimeout(r, 5));
 beforeEach(() => { mockLog.length = 0; });
@@ -28,4 +32,9 @@ test.each([
 test('one refused at the last moment opens no sheet, frees nothing early and leaves no file', async () => {
   await expect(shareText('x', 'a.json', 'application/json', () => false, 'Refused.', () => mockLog.push('freed'))).rejects.toThrow('Refused.');
   expect(mockLog).toEqual(['written', 'deleted']);
+});
+
+test('43hk: a late picker copy is deleted without opening it', async () => {
+  await expect(pickText(() => false)).resolves.toBeNull();
+  expect(mockLog).toEqual(['deleted']);
 });

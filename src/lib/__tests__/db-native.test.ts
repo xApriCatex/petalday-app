@@ -33,6 +33,7 @@ test('saved rows come back, and a damaged one is reported once, then set aside',
 });
 
 test('damaged rows that could not be set aside still count as left out of a backup', () => {
+  launch().loadAll();
   mockDb.exec("DELETE FROM item; INSERT INTO item VALUES ('piece', 'trellis:5', '{torn')");
   mockFail.on = 'bad:piece';
   const a = launch();
