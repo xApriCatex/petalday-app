@@ -5,7 +5,7 @@ export default function Privacy() {
   return (
     <Screen edges={['left', 'right', 'bottom']}>
       <H2>Petalday collects no data</H2>
-      <Body>Petalday has no account, no sign-in, no adverts and no analytics. The people who make it never see what you colour.</Body>
+      <Body>Petalday has no account, no sign-in, no ads and no analytics. The people who make it never see what you colour.</Body>
 
       <H2>Where your pictures are kept</H2>
       <Body>The day you started each picture, the day you coloured each piece and your settings are saved in Petalday&apos;s own storage on this phone. If your phone makes its own backup (for example iCloud Backup), that backup includes them, under your Apple account&apos;s privacy terms.</Body>

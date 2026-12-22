@@ -37,9 +37,11 @@ test('damaged rows that could not be set aside still count as left out of a back
   mockFail.on = 'bad:piece';
   const a = launch();
   expect(a.loadAll().pieces).toEqual({});
+  expect(() => a.put('piece', 'trellis:5', '2027-03-02')).toThrow();
   mockFail.on = '';
   expect(a.setAside()).toBe(1);
   a.put('piece', 'trellis:5', '2027-03-02');
+  expect(mockDb.prepare("SELECT json FROM item WHERE kind = 'bad:piece' AND id LIKE 'trellis:5~%'").get().json).toBe('{torn');
   expect(a.setAside()).toBe(0);
   mockDb.exec('DELETE FROM item');
 });

@@ -28,7 +28,7 @@ export default function Welcome() {
         <Button label="Start with Trellis" big onPress={() => go('/')} />
         <Button label="Choose another picture" kind="quiet" onPress={() => go('/pictures')} />
       </View>
-      <Muted>Your first {FREE_PIECES} pieces are free. After that, one payment opens all the pictures. No account, no adverts.</Muted>
+      <Muted>Your first {FREE_PIECES} pieces are free. After that, one payment opens all the pictures. No account, no ads.</Muted>
     </Screen>
   );
 }

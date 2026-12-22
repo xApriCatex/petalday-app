@@ -49,6 +49,10 @@ let stuck: { kind: string; id: string; json: string }[] = [];
 /** How many stored rows couldn't be read when the app started (0 when all is well). */
 export const loadProblem = () => problem;
 
+function archive(r: typeof stuck[number]) {
+  open().runSync("UPDATE item SET kind = ?, id = id || '~' || hex(randomblob(6)) WHERE kind = ? AND id = ? AND json = ?", `bad:${r.kind}`, r.kind, r.id, r.json);
+}
+
 export function loadAll(): Data {
   const d = open();
   const rows: Record<Kind, [string, unknown][]> = { picture: [], piece: [], setting: [] };
@@ -65,7 +69,7 @@ export function loadAll(): Data {
   // Each damaged copy gets a name of its own, so a second one never replaces the first (43eg).
   // Set aside once, still in the file: the notice is shown this time and not at every launch after it (43ec).
   if (damaged.length) {
-    try { tx(() => damaged.forEach(r => d.runSync("UPDATE item SET kind = ?, id = id || '~' || hex(randomblob(6)) WHERE kind = ? AND id = ?", `bad:${r.kind}`, r.kind, r.id))); }
+    try { tx(() => damaged.forEach(archive)); }
     catch (e) { console.warn('setting damaged rows aside', e); stuck = damaged; }
   }
   return checkData({
@@ -86,17 +90,23 @@ export function setAside() {
 }
 
 export function put(kind: Kind, id: string, value: unknown) {
-  open().runSync('INSERT OR REPLACE INTO item (kind, id, json) VALUES (?, ?, ?)', kind, id, JSON.stringify(value));
+  const write = () => open().runSync('INSERT OR REPLACE INTO item (kind, id, json) VALUES (?, ?, ?)', kind, id, JSON.stringify(value));
+  const original = stuck.find(r => r.kind === kind && r.id === id);
+  if (!original) return void write();
+  // A failed rescue at launch must succeed in the same transaction as the replacement.
+  tx(() => { archive(original); write(); });
 }
 
 /** Replaces everything in one step (restoring a backup, or deleting everything). */
 export function replaceAll(next: Data) {
   const d = open();
   tx(() => {
-    d.runSync('DELETE FROM item');
+    stuck.forEach(archive);
+    d.runSync("DELETE FROM item WHERE kind NOT LIKE 'bad:%'");
     Object.entries(next.started).forEach(([k, v]) => put('picture', k, v));
     Object.entries(next.pieces).forEach(([k, v]) => put('piece', k, v));
     Object.entries(next.settings).forEach(([k, v]) => put('setting', k, v));
   });
+  stuck = [];
   problem = 0;
 }

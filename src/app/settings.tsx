@@ -1,7 +1,7 @@
 // Settings: backup (free both ways), Pro, privacy.
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { attempt } from '@/components/attempt';
 import { confirm, notify } from '@/components/confirm';
@@ -29,6 +29,10 @@ export default function Settings() {
     if (yearUnreadable() && !retryRead()) { notify("Couldn't save the backup", READ_FAILED); return; }
     try {
       const lost = leftOut();
+      if (lost && !Object.keys(getData().pieces).length) {
+        notify("Couldn't save the backup", "Petalday couldn't read any coloured pieces to save.");
+        return;
+      }
       if (lost && !(await confirm('Save without them?', `${lost === 1 ? 'One saved item' : `${lost} saved items`} couldn't be read when Petalday opened, so ${lost === 1 ? 'it' : 'they'} won't be in this backup.`, 'Save the rest'))) return;
       const d = getData();
       const text = makeBackup(d);
@@ -38,29 +42,44 @@ export default function Settings() {
     }
     catch (e) { notify("Couldn't save the backup", errorWords(e)); }
   };
+  const picker = useRef(0);
+  const [picking, setPicking] = useState(false);
+  useEffect(() => () => { picker.current++; }, []);
   const restore = async () => {
+    const mine = ++picker.current;
+    setPicking(true);
     try {
       const text = await pickText();
+      if (mine !== picker.current) return;
+      setPicking(false);
       if (text === null) return;
       const r = readBackup(text);
       const ok = await confirm('Replace your pictures?',
         `The backup has ${pieces(r.pieces)}. It replaces everything here now (${pieces(Object.keys(getData().pieces).length)}).${r.ahead ? " Some of its days are later than this phone's date. If the date is right, Petalday can move them back afterwards." : ''}`, 'Restore');
-      if (ok && attempt(() => replaceYear(r.next), "Couldn't restore")) setFlash(`Restored ${pieces(r.pieces)}.`);
-    } catch (e) { notify("Couldn't restore", errorWords(e)); }
+      if (mine === picker.current && ok && attempt(() => replaceYear(r.next), "Couldn't restore")) setFlash(`Restored ${pieces(r.pieces)}.`);
+    } catch (e) {
+      if (mine !== picker.current) return;
+      setPicking(false);
+      notify("Couldn't restore", errorWords(e));
+    }
   };
   return (
     <Screen edges={['left', 'right', 'bottom']}>
       <H2>Backup</H2>
       <Group>
         <Row label="Save a backup" onPress={() => { void save(); }} hint="A small file with every piece and day" />
-        <Row label="Restore from a backup" onPress={() => { void restore(); }} hint="Replaces what is on this phone with what is in the file" />
+        {picking ? (
+          <Row label="Waiting for the file. Stop waiting" onPress={() => { picker.current++; setPicking(false); }} />
+        ) : (
+          <Row label="Restore from a backup" onPress={() => { void restore(); }} hint="Replaces what is on this phone with what is in the file" />
+        )}
       </Group>
       <Muted>Keep a backup in Files or iCloud Drive for a new phone. Backup and restore are free.</Muted>
       <Group>
         <Row label="Petalday Pro" value={pro ? 'On ›' : '›'} onPress={() => router.push('/pro')} />
         <Row label="Privacy policy" onPress={() => router.push('/privacy')} />
       </Group>
-      <Body>Petalday has no account, no adverts and no tracking. Your pictures are kept on this phone and in its own backup.</Body>
+      <Body>Petalday has no account, no ads and no tracking. Your pictures are kept on this phone and in its own backup.</Body>
       <Muted>Version {Constants.expoConfig?.version ?? '1.0'}</Muted>
     </Screen>
   );

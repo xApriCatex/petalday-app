@@ -8,7 +8,7 @@ const mockTextHang = new Set<string>();
 const mockIap = {
   ErrorCode: { DeferredPayment: 'deferred', Pending: 'pending', UserCancelled: 'cancelled' },
   initConnection: jest.fn(async () => true),
-  getAvailablePurchases: jest.fn(async (): Promise<unknown[]> => []),
+  getAvailablePurchases: jest.fn(async (_options: { onlyIncludeActiveItemsIOS: boolean }): Promise<unknown[]> => []),
   finishTransaction: jest.fn(async () => undefined),
   purchaseUpdatedListener: jest.fn(() => ({ remove() {} })),
   purchaseErrorListener: jest.fn(() => ({ remove() {} })),
@@ -239,10 +239,84 @@ test('43ch: "the App Store cannot be reached" goes once a price arrives', async 
   expect(p._state()).toMatchObject({ price: '$4.99', product: 'ready', error: null });
 });
 
+const bought = { ...owned[0], id: 'one' };
+const refunded = { ...bought, revocationDateIOS: 1 };
+
+test('43hu: a late notice unlocks immediately, then history can take it back', async () => {
+  const p = load();
+  await p.startPro();
+  mockIap.getAvailablePurchases.mockImplementation(async o => o.onlyIncludeActiveItemsIOS ? [] : [refunded]);
+  const notice = reported()(bought);
+  expect(p.isPro()).toBe(true);
+  await notice;
+  expect(p.isPro()).toBe(false);
+  expect(mockKeychain.value).toMatch(/^0 /);
+});
+
+test('43hu: a slow list, unrelated refund and failed history keep access until a matching refund', async () => {
+  const p = load();
+  await p.startPro();
+  await reported()(bought);
+  await p.refresh();
+  expect(p.isPro()).toBe(true);
+  mockIap.getAvailablePurchases.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('offline'));
+  await p.refresh();
+  expect(p.isPro()).toBe(true);
+  let history = [{ ...refunded, id: 'old' }];
+  mockIap.getAvailablePurchases.mockImplementation(async o => o.onlyIncludeActiveItemsIOS ? [] : history);
+  await p.refresh();
+  expect(p.isPro()).toBe(true);
+  history = [refunded];
+  await p.refresh();
+  expect(p.isPro()).toBe(false);
+});
+
+test('43hu: only a synced Restore can clear a missing purchase, and a live refund ends protection', async () => {
+  const p = load();
+  await p.startPro();
+  await reported()(bought);
+  mockIap.restorePurchases.mockRejectedValueOnce(new Error('offline'));
+  expect(await p.restore()).toBe('restored');
+  expect(await p.restore()).toBe('none');
+  expect(p.isPro()).toBe(false);
+  await reported()(bought);
+  await reported()(refunded);
+  await p.refresh();
+  expect(p.isPro()).toBe(false);
+});
+
+test('43hu: old history cannot undo a second purchase or free Restore', async () => {
+  const p = load();
+  await p.startPro();
+  let answer!: (v: unknown[]) => void;
+  mockIap.getAvailablePurchases.mockImplementationOnce(() => new Promise(r => { answer = r; }));
+  const first = reported()(bought);
+  let sync!: () => void;
+  mockIap.restorePurchases.mockImplementationOnce(() => new Promise<undefined>(r => { sync = () => r(undefined); }));
+  const restore = p.restore();
+  await reported()({ ...bought, id: 'two' });
+  expect(p._state().busy).toBe(true);
+  answer([refunded]);
+  await first;
+  expect(p.isPro()).toBe(true);
+  sync();
+  await restore;
+  expect(p.isPro()).toBe(true);
+});
+
 describe('43fc, 43fd: App Store calls that never answer, or answer late', () => {
   beforeEach(() => { jest.restoreAllMocks(); jest.spyOn(console, 'warn').mockImplementation(() => {}); jest.useFakeTimers(); });
   afterEach(() => jest.useRealTimers());
   const wait = (ms: number) => jest.advanceTimersByTimeAsync(ms);
+
+  test('43hm: an unlabelled error after a timed-out request settled cannot free the next Buy', async () => {
+    const p = load();
+    void p.startPro(); await wait(3000);
+    await p.buy(); await wait(p.BUY_MS);
+    await p.buy();
+    (mockIap.purchaseErrorListener.mock.calls as unknown as [(e: Error) => void][]).at(-1)![0](new Error('late'));
+    expect(p._state()).toMatchObject({ busy: true, error: null });
+  });
 
   test('a purchase that never answers frees the buttons, and still counts when it lands later', async () => {
     const p = load();
