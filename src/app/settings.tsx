@@ -11,6 +11,7 @@ import { today } from '@/lib/dates';
 import { usePro } from '@/lib/pro';
 import { pickText, shareText } from '@/lib/share';
 import { getData, leftOut, READ_FAILED, replaceYear, retryRead, setFlash, yearUnreadable } from '@/lib/store';
+import { errorWords } from '@/lib/error-words';
 
 const pieces = (n: number) => `${n} coloured ${n === 1 ? 'piece' : 'pieces'}`;
 
@@ -35,7 +36,7 @@ export default function Settings() {
       if (readBackup(text).pieces !== Object.keys(d.pieces).length) throw new Error('The backup came out incomplete. Try again.');
       await shareText(text, backupName(today()), 'application/json', undefined, undefined, free); // the sheet is up: one that never answers cannot lock this
     }
-    catch (e) { notify("Couldn't save the backup", (e as Error).message); }
+    catch (e) { notify("Couldn't save the backup", errorWords(e)); }
   };
   const restore = async () => {
     try {
@@ -45,7 +46,7 @@ export default function Settings() {
       const ok = await confirm('Replace your pictures?',
         `The backup has ${pieces(r.pieces)}. It replaces everything here now (${pieces(Object.keys(getData().pieces).length)}).${r.ahead ? " Some of its days are later than this phone's date. If the date is right, Petalday can move them back afterwards." : ''}`, 'Restore');
       if (ok && attempt(() => replaceYear(r.next), "Couldn't restore")) setFlash(`Restored ${pieces(r.pieces)}.`);
-    } catch (e) { notify("Couldn't restore", (e as Error).message); }
+    } catch (e) { notify("Couldn't restore", errorWords(e)); }
   };
   return (
     <Screen edges={['left', 'right', 'bottom']}>

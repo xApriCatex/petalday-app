@@ -16,6 +16,7 @@ import { shareBytes } from '@/lib/share';
 import { futureDaysToToday, useData, yearUnreadable } from '@/lib/store';
 import { say } from '@/lib/words';
 import { freeLeft, nextWords, progressOf } from '@/lib/year';
+import { errorWords } from '@/lib/error-words';
 
 export default function Today() {
   const d = useData();
@@ -73,7 +74,7 @@ function SharePicture({ pic, layers, finished }: { pic: PicId; layers: Layers; f
     const free = () => { if (mine === job.current) setBusy(false); };
     setBusy(true);
     try { await shareBytes(await poster(layers), `petalday-${pic}.jpg`, 'image/jpeg', 'public.jpeg', free); }
-    catch (e) { notify("Couldn't share the picture", (e as Error).message); }
+    catch (e) { notify("Couldn't share the picture", errorWords(e)); }
     free();
   };
   return <Button label={busy ? 'Making the picture…' : finished ? 'Save or print the poster' : 'Share it so far'} kind={finished ? 'primary' : 'quiet'} disabled={busy} onPress={() => { void share(); }} />;

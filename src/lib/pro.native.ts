@@ -7,9 +7,10 @@ import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { support } from './paths.native';
-import { CHECK_FAILED, NO_STORE, type ProState, type RestoreResult, SKU, STORE_MISSING, WAITING } from './pro-common';
+import { BUY_FAILED, CHECK_FAILED, NO_STORE, type ProState, type RestoreResult, SKU, STORE_MISSING, WAITING } from './pro-common';
 import { limited } from './limited';
 import { readSecret, writeSecret } from './secret';
+import { purchaseWords } from './error-words';
 
 export { FREE_FOREVER, NEEDS_PRO, PRO_FEATURES, type ProState, type RestoreResult, SKU } from './pro-common';
 
@@ -302,7 +303,7 @@ function listen(kit: typeof IAP): boolean {
       // Whose error this is cannot be told: each purchase's own answer says it, in buy(). One already given up on says
       // nothing, and never frees the buttons of a Restore.
       if (crossed || restoring || !state.busy) return;
-      set({ busy: false, error: e.code === kit.ErrorCode.UserCancelled ? null : e.message || NO_STORE });
+      set({ busy: false, error: e.code === kit.ErrorCode.UserCancelled ? null : purchaseWords(e, NO_STORE, BUY_FAILED) });
     });
   } catch {
     try {
@@ -402,7 +403,7 @@ export async function buy() {
     const err = e as { code?: string; message?: string };
     if (isPending(err?.code)) return waiting();
     if (state.status !== 'owned' && run === buyRun) {
-      set({ busy: false, error: err?.code === iap.ErrorCode.UserCancelled ? null : err?.message || NO_STORE });
+      set({ busy: false, error: err?.code === iap.ErrorCode.UserCancelled ? null : purchaseWords(err, NO_STORE, BUY_FAILED) });
     }
   } finally { openBuys--; }
 }
