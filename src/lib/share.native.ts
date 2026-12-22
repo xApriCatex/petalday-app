@@ -4,13 +4,14 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { limited } from './limited';
+import { AppError } from './error-words';
 
 const shares = () => new Directory(Paths.cache, 'shares');
 let seq = 0;
 const WRITE_MS = 15_000; // a write that never ends counts as failed (43fc)
 async function write(f: File, what: string | Uint8Array) {
   f.create();
-  if (!(await limited(async () => { await f.write(what); return true; }, false, WRITE_MS))) throw new Error("The file couldn't be written. There may be no room left on this phone. Try again.");
+  if (!(await limited(async () => { await f.write(what); return true; }, false, WRITE_MS))) throw new AppError("The file couldn't be written. There may be no room left on this phone. Try again.");
 }
 
 /**
@@ -25,7 +26,7 @@ export async function shareText(text: string, name: string, mimeType: string, st
   try {
     const f = new File(dir, name);
     await write(f, text);
-    if (stillAllowed && !stillAllowed()) throw new Error(refusal);
+    if (stillAllowed && !stillAllowed()) throw new AppError(refusal);
     opening?.();
     await Sharing.shareAsync(f.uri, { mimeType, dialogTitle: 'Save or send', UTI: 'public.json' });
   } finally {
@@ -67,10 +68,10 @@ export const READ_FAILED = "Petalday couldn't read that file. Nothing was change
 export async function pickText(): Promise<string | null> {
   let r: DocumentPicker.DocumentPickerResult;
   try { r = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'public.json', '*/*'], copyToCacheDirectory: true }); }
-  catch (e) { console.warn('backup picker', e); throw new Error(PICK_FAILED); }
+  catch (e) { console.warn('backup picker', e); throw new AppError(PICK_FAILED); }
   if (r.canceled || !r.assets?.[0]) return null;
   const f = new File(r.assets[0].uri);
   try { return f.textSync(); }
-  catch (e) { console.warn('backup read', e); throw new Error(READ_FAILED); }
+  catch (e) { console.warn('backup read', e); throw new AppError(READ_FAILED); }
   finally { try { if (f.exists) f.delete(); } catch { /* as above */ } }
 }

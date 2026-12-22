@@ -8,6 +8,7 @@ import { blank, type Data, keyOf, type Settings } from './model';
 import { type PicId, PIECES } from './pictures';
 import { isPro, NEEDS_PRO } from './pro';
 import { freeLeft, progressOf, usedPieces } from './year';
+import { AppError } from './error-words';
 
 export const SAVE_FAILED = "Couldn't save: there may be no room left on this phone. Nothing was changed. Free up some space and try again.";
 export const READ_FAILED = "Petalday couldn't open your year, so it isn't saving anything in case that overwrites it. Close Petalday fully and open it again.";
@@ -17,8 +18,8 @@ let readFailed = false;
 
 function store<T>(step: () => T): T {
   // This change was made on the empty stand-in, so it is refused even when the year comes back now.
-  if (readFailed) throw new Error(retryRead() ? READ_BACK : READ_FAILED);
-  try { return step(); } catch (e) { console.warn('storage', e); throw new Error(SAVE_FAILED); }
+  if (readFailed) throw new AppError(retryRead() ? READ_BACK : READ_FAILED);
+  try { return step(); } catch (e) { console.warn('storage', e); throw new AppError(SAVE_FAILED); }
 }
 
 function firstRead(): Data {
@@ -93,12 +94,12 @@ export function blockedBy(pic: PicId, todayIso: string, d: Data = data, pro = is
 
 /** Colours one piece today. The first piece of a picture starts its year. */
 export function colourPiece(pic: PicId, i: number, todayIso: string) {
-  if (!Number.isInteger(i) || i < 0 || i >= PIECES) throw new Error('That piece is not in this picture.');
+  if (!Number.isInteger(i) || i < 0 || i >= PIECES) throw new AppError('That piece is not in this picture.');
   const key = keyOf(pic, i);
   if (data.pieces[key]) return;
   const why = blockedBy(pic, todayIso);
-  if (why === 'pro') throw new Error(NEEDS_PRO.more);
-  if (why) throw new Error(NOTHING_WAITING);
+  if (why === 'pro') throw new AppError(NEEDS_PRO.more);
+  if (why) throw new AppError(NOTHING_WAITING);
   const first = !data.started[pic];
   // After an older backup was restored, the count goes on from what was really used.
   const settings = data.settings.used === undefined ? data.settings : { ...data.settings, used: usedPieces(data) + 1 };

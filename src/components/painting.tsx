@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { type Art, artOf, type PicId, PICTURES, PIECES } from '@/lib/pictures';
+import { AppError } from '@/lib/error-words';
 
 export const PAPER = '#f9f6ee';
 
@@ -77,10 +78,10 @@ export const mount = st.mount;
 
 /** The picture as a full-size JPEG for printing or sharing. */
 export async function poster(l: Layers): Promise<Uint8Array> {
-  if (!l.color || !l.ink) throw new Error("The picture hasn't finished loading. Try again in a moment.");
+  if (!l.color || !l.ink) throw new AppError("The picture hasn't finished loading. Try again in a moment.");
   const k = l.color.width() / l.art.w;
   const img = await drawAsImage(<Group transform={[{ scale: k }]}><Scene {...l} /></Group>, { width: l.color.width(), height: Math.round(l.art.h * k) });
   const bytes = img?.encodeToBytes(ImageFormat.JPEG, 94);
-  if (!bytes?.length) throw new Error("Couldn't make the picture file. Try again.");
+  if (!bytes?.length) throw new AppError("Couldn't make the picture file. Try again.");
   return bytes;
 }

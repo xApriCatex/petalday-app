@@ -1,6 +1,7 @@
 // A small file with every day and piece, for a new phone. Restoring replaces what is here, after a yes.
 import { addDays, today } from './dates';
 import { checkData, type Data } from './model';
+import { AppError } from './error-words';
 
 export const BACKUP_KIND = 'petalday-year';
 export const backupName = (todayIso: string) => `petalday-${todayIso}.json`;
@@ -11,12 +12,12 @@ const NOT_A_BACKUP = "This file isn't a Petalday backup. Choose the file Petalda
 /** Reads a backup, checked whole: a damaged file is refused, never half restored. Nothing is saved here. */
 export function readBackup(text: string, todayIso = today()): { next: Data; pieces: number; ahead: boolean } {
   let b: Record<string, unknown>;
-  try { b = JSON.parse(text); } catch { throw new Error(NOT_A_BACKUP); }
-  if (!b || typeof b !== 'object' || b.kind !== BACKUP_KIND || !Number.isInteger(b.version) || (b.version as number) < 1) throw new Error(NOT_A_BACKUP);
-  if ((b.version as number) > 1) throw new Error('This backup was made by a newer Petalday. Update Petalday from the App Store, then restore it again.');
-  for (const k of ['started', 'pieces', 'settings']) if (!b[k] || typeof b[k] !== 'object' || Array.isArray(b[k])) throw new Error(NOT_A_BACKUP);
+  try { b = JSON.parse(text); } catch { throw new AppError(NOT_A_BACKUP); }
+  if (!b || typeof b !== 'object' || b.kind !== BACKUP_KIND || !Number.isInteger(b.version) || (b.version as number) < 1) throw new AppError(NOT_A_BACKUP);
+  if ((b.version as number) > 1) throw new AppError('This backup was made by a newer Petalday. Update Petalday from the App Store, then restore it again.');
+  for (const k of ['started', 'pieces', 'settings']) if (!b[k] || typeof b[k] !== 'object' || Array.isArray(b[k])) throw new AppError(NOT_A_BACKUP);
   const { data, bad } = checkData(b);
-  if (bad) throw new Error(`This backup is damaged: ${bad} ${bad === 1 ? 'entry' : 'entries'} in it can't be read. Nothing was changed.`);
+  if (bad) throw new AppError(`This backup is damaged: ${bad} ${bad === 1 ? 'entry' : 'entries'} in it can't be read. Nothing was changed.`);
   // Days that haven't come yet (a phone whose date was once ahead) are kept: refusing them would lose the year, and Today
   // offers to move them back. One day's grace: the other phone may be a time zone ahead.
   const last = addDays(todayIso, 1);

@@ -11,7 +11,7 @@ import { today } from '@/lib/dates';
 import { usePro } from '@/lib/pro';
 import { pickText, shareText } from '@/lib/share';
 import { getData, leftOut, READ_FAILED, replaceYear, retryRead, setFlash, yearUnreadable } from '@/lib/store';
-import { errorWords } from '@/lib/error-words';
+import { AppError, errorWords } from '@/lib/error-words';
 
 const pieces = (n: number) => `${n} coloured ${n === 1 ? 'piece' : 'pieces'}`;
 
@@ -33,7 +33,7 @@ export default function Settings() {
       const d = getData();
       const text = makeBackup(d);
       // Read back as Restore would, so a backup that couldn't be restored is never handed over.
-      if (readBackup(text).pieces !== Object.keys(d.pieces).length) throw new Error('The backup came out incomplete. Try again.');
+      if (readBackup(text).pieces !== Object.keys(d.pieces).length) throw new AppError('The backup came out incomplete. Try again.');
       await shareText(text, backupName(today()), 'application/json', undefined, undefined, free); // the sheet is up: one that never answers cannot lock this
     }
     catch (e) { notify("Couldn't save the backup", errorWords(e)); }

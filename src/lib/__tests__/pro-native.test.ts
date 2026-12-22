@@ -232,7 +232,7 @@ test('43ch: "the App Store cannot be reached" goes once a price arrives', async 
   const p = load();
   await p.startPro();
   expect(p._state().price).toBe('$4.99');
-  mockIap.requestPurchase.mockImplementation(async () => { throw new Error(''); });
+  mockIap.requestPurchase.mockImplementation(async () => { throw Object.assign(new Error(''), { code: 'network-error' }); });
   await p.buy();
   expect(p._state().error).toMatch(/App Store/);
   await p.loadPrice();
