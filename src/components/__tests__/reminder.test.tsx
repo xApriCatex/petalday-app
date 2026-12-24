@@ -362,7 +362,7 @@ describe('a tapped reminder', () => {
 test('the root layout starts the reminders and listens for a tapped one', () => {
   const layout = readFileSync(join(__dirname, '../../app/_layout.tsx'), 'utf8');
   expect(layout).toMatch(/^ {2}useReminderTap\(\);$/m);
-  expect(layout).toMatch(/useEffect\(\(\) => \{[^}]*startReminders\(\);\s*\}, \[\]\)/);
+  expect(layout).toMatch(/useEffect\(\(\) => \{[^}]*startReminders\(\);[^}]*\}, \[\]\)/);
 });
 
 test('the privacy page says exactly what the reminder does', async () => {

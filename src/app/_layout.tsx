@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Notices } from '@/components/notices';
 import { useReminderTap } from '@/components/reminder-tap';
+import { watchZone } from '@/components/zone-watch';
 import { startPro } from '@/lib/pro';
 import { startReminders } from '@/lib/reminders';
 import { sweepShares } from '@/lib/share';
@@ -25,6 +26,7 @@ export default function RootLayout() {
     void startPro();
     sweepShares();
     startReminders();
+    watchZone();
   }, []);
   const base = c.scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme = { ...base, colors: { ...base.colors, background: c.bg, card: c.bg, text: c.text, border: c.line, primary: c.accent } };
