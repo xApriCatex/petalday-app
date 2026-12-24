@@ -17,7 +17,7 @@ import { dropRating } from '@/lib/rate';
 import { shareBytes } from '@/lib/share';
 import { futureDaysToToday, useData, yearUnreadable } from '@/lib/store';
 import { say } from '@/lib/words';
-import { freeLeft, nextWords, progressOf, tomorrowsPiece } from '@/lib/year';
+import { freeLeft, nextWords, OUTLINED, progressOf, tomorrowsPiece } from '@/lib/year';
 import { errorWords } from '@/lib/error-words';
 
 export default function Today() {
@@ -47,7 +47,7 @@ export default function Today() {
   const head = p.finished ? 'Finished' : p.waiting === 0 ? 'Done for today' : p.count === 0 ? 'Your first piece'
     : p.waiting === 1 ? "Today's piece is waiting" : `${p.waiting} pieces are waiting`;
   const under = p.finished ? `${PIECES} pieces, ${longDate(p.started!)} to ${longDate(p.finishedOn!)}.`
-    : p.waiting === 0 ? `${p.count} of ${PIECES} coloured. ${tomorrow === null ? nextWords(p, day) : "Tomorrow's piece is outlined."}`
+    : p.waiting === 0 ? `${p.count} of ${PIECES} coloured. ${tomorrow === null ? nextWords(p, day) : OUTLINED}`
     : p.count === 0 ? 'Colouring it starts your year. A day you miss waits for you.' : `${p.count} of ${PIECES} coloured.`;
 
   const act = p.waiting ? <Button label={p.count ? 'Colour a piece' : 'Colour the first piece'} big onPress={() => router.push(pro || left ? '/colour' : '/pro')} /> : null;

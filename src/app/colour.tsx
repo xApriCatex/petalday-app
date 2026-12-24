@@ -23,7 +23,7 @@ import { dropRating, noteColoured } from '@/lib/rate';
 import { Rubbing } from '@/lib/rubbing';
 import { blockedBy, colourPiece, useData } from '@/lib/store';
 import { say } from '@/lib/words';
-import { finishDay, nextWords, progressOf, suggested, tomorrowsPiece } from '@/lib/year';
+import { finishDay, nextWords, OUTLINED, progressOf, suggested, tomorrowsPiece } from '@/lib/year';
 import { S, themed } from '@/theme';
 
 const BRUSH = 24; // half the brush's width, in points
@@ -180,7 +180,7 @@ function OnePiece({ pic, i, done, waiting, next, tomorrow, finishes, needsPro, o
           <>
             <Body style={st.mid}>{done.size >= PIECES ? 'That was the last piece. Your picture is finished.'
               : after === 'glimpse' && finishes ? `One piece a day, and by ${longDate(finishes)} it looks like this.`
-              : `Piece ${done.size} of ${PIECES}.${waiting ? '' : ` ${tomorrow === null ? next : "Tomorrow's piece is outlined."}`}`}</Body>
+              : `Piece ${done.size} of ${PIECES}.${waiting ? '' : ` ${tomorrow === null ? next : OUTLINED}`}`}</Body>
             {waiting ? <Button label="Colour another" onPress={needsPro ? () => { dropRating(); router.replace('/pro'); } : onNext} hint={`${waiting} waiting`} /> : null}
             <Button label="See the picture" kind={waiting ? 'quiet' : 'primary'} onPress={() => router.dismissTo('/')} />
           </>

@@ -33,7 +33,7 @@ jest.mock('../ui', () => { const real = jest.requireActual('../ui'); return { ..
 jest.mock('../painting', () => {
   const { Text } = jest.requireActual('react-native');
   return {
-    MOUNT: 10, mount: {}, pathsOf: () => ({}), Scene: () => null, Painting: () => null, poster: async () => { throw new Error('no picture'); },
+    MOUNT: 10, mount: {}, pathsOf: () => ({}), Scene: () => null, Painting: () => null, poster: () => new Promise(() => {}),
     useLayers: (id: string) => ({ id, art: { w: 967, h: 1200 }, color: {}, ink: {} }),
     Outline: (p: { i: number }) => { mockMarks.push(p.i); return null; },
     Hung: (p: { mark?: number | null }) => <Text>{`outlined: ${p.mark ?? 'none'}`}</Text>,
@@ -180,6 +180,7 @@ describe('one tap to the first piece', () => {
       const view = await render(<Today />);
       const all = JSON.stringify(view.toJSON());
       await view.unmount();
+      expect(all).toContain('Colour the first piece');
       return all.indexOf('Colour the first piece') < all.indexOf('outlined: ');
     };
     expect(await order(false)).toBe(false);
@@ -206,7 +207,7 @@ describe('the reward', () => {
     expect(has(`One piece a day, and by ${FINISH} it looks like this.`)).toBe(true);
     expect(mockMarks).toEqual([]);
     await land();
-    expect(has("Piece 1 of 365. Tomorrow's piece is outlined.")).toBe(true);
+    expect(has("Piece 1 of 365. The next piece comes tomorrow: the outlined one.")).toBe(true);
     expect(mockMarks.at(-1)).toBe(1);
   });
   test('the second piece goes back to the picture without it', async () => {
@@ -215,12 +216,12 @@ describe('the reward', () => {
     await tap('Fill it in');
     expect(has(/looks like this/)).toBe(false);
     await land();
-    expect(has("Piece 2 of 365. Tomorrow's piece is outlined.")).toBe(true);
+    expect(has("Piece 2 of 365. The next piece comes tomorrow: the outlined one.")).toBe(true);
   });
   test('Today says the same and outlines the same piece; with one waiting, or Pro needed, it outlines none', async () => {
     seed(1);
     const a = await render(<Today />);
-    expect(has("1 of 365 coloured. Tomorrow's piece is outlined.")).toBe(true);
+    expect(has("1 of 365 coloured. The next piece comes tomorrow: the outlined one.")).toBe(true);
     expect(has('outlined: 1')).toBe(true);
     await a.unmount();
     seed(1, 1);
@@ -247,7 +248,7 @@ describe('43y: nothing moves by itself with VoiceOver or Reduce Motion on, or wh
     expect(mockSet).toEqual([1]); // it opens moved in, where the piece can be coloured
     await tap('Fill it in');
     expect(mockRuns).toEqual([]);
-    expect(has("Piece 1 of 365. Tomorrow's piece is outlined.")).toBe(true);
+    expect(has("Piece 1 of 365. The next piece comes tomorrow: the outlined one.")).toBe(true);
   });
   test('filled in before the phone has answered, a late answer moves nothing', async () => {
     let answer!: (on: boolean) => void;
@@ -314,7 +315,8 @@ describe('the rating is asked for at that moment only (41r, 43fx)', () => {
     expect(request).not.toHaveBeenCalled();
     await view.unmount();
     // The picture on the screen has days still to come, so Today is offering to move them back.
-    empty(); await colourOne(); await land(); await pass(500);
+    empty(); const again = await colourOne(); await again.unmount();
+    await openToday(); await pass(500);
     const d = getData();
     await act(async () => { replaceYear({ ...d, started: { ...d.started, roses: '2028-01-01' }, pieces: { ...d.pieces, 'roses:0': '2028-01-01' }, settings: { ...d.settings, active: 'roses' } }); });
     await pass(SETTLE_MS);

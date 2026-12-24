@@ -57,6 +57,9 @@ export function tomorrowsPiece(d: Data, p: Progress, todayIso: string, pro: bool
   return suggested(p.done);
 }
 
+/** Said where that piece is outlined. */
+export const OUTLINED = 'The next piece comes tomorrow: the outlined one.';
+
 /** The day a picture is finished by someone who keeps up. */
 export const finishDay = (started: string) => addDays(started, PIECES - 1);
 
