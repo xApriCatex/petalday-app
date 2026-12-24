@@ -8,13 +8,21 @@ import { notify } from '@/components/confirm';
 import { mount } from '@/components/painting';
 import { Body, Button, Card, H2, Muted, Screen } from '@/components/ui';
 import { useToday } from '@/lib/clock';
-import { PIC_IDS, PICTURES, PIECES } from '@/lib/pictures';
+import { PIC_IDS, type PicId, PICTURES, PIECES } from '@/lib/pictures';
+import { usePro } from '@/lib/pro';
 import { setSetting, useData } from '@/lib/store';
-import { progressOf } from '@/lib/year';
+import { freeLeft, progressOf } from '@/lib/year';
 
 export default function Pictures() {
   const d = useData();
   const day = useToday();
+  const { pro } = usePro();
+  // A picture not started yet goes straight to its first piece, as its button says; one under way to where it stands.
+  const colour = (id: PicId, fresh: boolean) => {
+    if (!attempt(() => setSetting('active', id))) return;
+    router.dismissTo('/');
+    if (fresh && (pro || freeLeft(d))) router.push('/colour');
+  };
   const width = Math.min(useWindowDimensions().width - 100, 300);
   return (
     <Screen edges={['left', 'right', 'bottom']}>
@@ -31,7 +39,7 @@ export default function Pictures() {
               <Image source={x.small} style={{ width, height: Math.round((width * x.h) / x.w) }} accessible accessibilityRole="image" accessibilityLabel={`${x.name}, finished`} />
             </View>
             <Body>{`${p.count ? `${p.count} of ${PIECES} coloured` : 'Not started'}${on ? '. This is your picture now.' : ''}`}</Body>
-            {!on && <Button label={`Colour ${x.name}`} onPress={() => { if (attempt(() => setSetting('active', id))) router.dismissTo('/'); }} />}
+            {!on || !p.count ? <Button label={`Colour ${x.name}`} onPress={() => colour(id, !p.count)} /> : null}
             <Muted>{x.about} Marked public domain by the museum, which has no part in this app.</Muted>
             <Button label="See the original" kind="quiet" hint="Opens the museum's page in your browser"
               onPress={() => { Linking.openURL(x.url).catch(() => notify("Couldn't open the page", x.url)); }} />

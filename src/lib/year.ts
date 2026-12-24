@@ -50,6 +50,16 @@ export function suggested(done: ReadonlySet<number>): number | null {
   return null;
 }
 
+/** The piece that comes tomorrow, to be outlined in the picture: the next in the suggested order. Null when a piece is waiting
+ *  now, when tomorrow brings none, or when it would need Pro (that is not a promise to make in the picture). */
+export function tomorrowsPiece(d: Data, p: Progress, todayIso: string, pro: boolean): number | null {
+  if (p.waiting || !p.next || p.next > addDays(todayIso, 1) || !(pro || freeLeft(d) > 0)) return null;
+  return suggested(p.done);
+}
+
+/** The day a picture is finished by someone who keeps up. */
+export const finishDay = (started: string) => addDays(started, PIECES - 1);
+
 /** Pieces ever coloured, as far as this phone or its backup knows: a restore never makes it smaller. */
 export const usedPieces = (d: Data) => Math.max(d.settings.used ?? 0, Object.keys(d.pieces).length);
 export const freeLeft = (d: Data) => Math.max(0, FREE_PIECES - usedPieces(d));

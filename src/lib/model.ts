@@ -7,6 +7,8 @@ export type Settings = {
   onboarded: boolean;
   /** Free pieces used up, kept only when restoring an older backup left fewer pieces than were coloured (rule 40j). */
   used?: number;
+  /** How many of the rating requests are used up (lib/rate.ts). Not in a backup; not set before 1.1.0. */
+  rateAsked?: number;
 };
 export type Data = {
   /** The day each picture was started. */
@@ -48,5 +50,6 @@ export function checkData(raw: Raw): { data: Data; bad: number } {
   if (isPic(s.active)) data.settings.active = s.active; else if (s.active !== undefined) bad++;
   if (typeof s.onboarded === 'boolean') data.settings.onboarded = s.onboarded; else if (s.onboarded !== undefined) bad++;
   if (Number.isSafeInteger(s.used) && (s.used as number) >= 0) data.settings.used = s.used as number; else if (s.used !== undefined) bad++;
+  if (Number.isSafeInteger(s.rateAsked) && (s.rateAsked as number) >= 0) data.settings.rateAsked = s.rateAsked as number; else if (s.rateAsked !== undefined) bad++;
   return { data, bad };
 }

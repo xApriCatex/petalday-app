@@ -28,6 +28,9 @@ export class Rubbing {
     return { path: this.line.build(), tick: Math.floor(now / 5) > Math.floor(before / 5), enough: now >= this.samples.length * ENOUGH };
   }
 
+  /** What is missing when the finger is lifted: 'gaps' (some of it is still pale), 'missed' (it was never touched), null once done. */
+  short(): 'gaps' | 'missed' | null { return this.over ? null : this.hit.size ? 'gaps' : 'missed'; }
+
   /** Marks the piece as done; false if it already was. */
   end(): boolean {
     if (this.over) return false;

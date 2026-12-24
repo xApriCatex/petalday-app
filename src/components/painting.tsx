@@ -25,14 +25,14 @@ function joined(paths: readonly SkPath[], keep: (i: number) => boolean): SkPath 
   return b.build();
 }
 
-export type Layers = { art: Art; done: SkPath; rest: SkPath; share: number; color: SkImage | null; ink: SkImage | null };
+export type Layers = { id: PicId; art: Art; done: SkPath; rest: SkPath; share: number; color: SkImage | null; ink: SkImage | null };
 
 export function useLayers(id: PicId, done: ReadonlySet<number>): Layers {
   const color = useImage(PICTURES[id].color);
   const ink = useImage(PICTURES[id].ink);
   return useMemo(() => {
     const paths = pathsOf(id);
-    return { art: artOf(id), done: joined(paths, i => done.has(i)), rest: joined(paths, i => !done.has(i)), share: done.size / PIECES, color, ink };
+    return { id, art: artOf(id), done: joined(paths, i => done.has(i)), rest: joined(paths, i => !done.has(i)), share: done.size / PIECES, color, ink };
   }, [id, done, color, ink]);
 }
 
@@ -52,18 +52,32 @@ export function Scene({ art, done, rest, share, color, ink }: Layers) {
   );
 }
 
+// The paper is light in dark mode too, so the outline keeps its light-mode red.
+const MARK = '#8f2f22';
+/** One piece outlined in the picture. `k` is how many points one of the picture's units takes on the screen. Never in the poster. */
+export function Outline({ id, i, k }: { id: PicId; i: number; k: number }) {
+  const path = pathsOf(id)[i];
+  return (
+    <Group>
+      <Path path={path} color={MARK} opacity={0.2} />
+      <Path path={path} color={MARK} style="stroke" strokeWidth={2 / k} />
+    </Group>
+  );
+}
+
 /** The whole picture, fitted to a width, on its mount. */
 export function Painting({ id, done, width, label }: { id: PicId; done: ReadonlySet<number>; width: number; label: string }) {
   return <Hung layers={useLayers(id, done)} width={width} label={label} />;
 }
 
-/** The same, for a screen that already holds the picture's layers. */
-export function Hung({ layers, width, label }: { layers: Layers; width: number; label: string }) {
+/** The same, for a screen that already holds the picture's layers. `mark` is a piece to outline. */
+export function Hung({ layers, width, label, mark = null }: { layers: Layers; width: number; label: string; mark?: number | null }) {
   const height = Math.round((width * layers.art.h) / layers.art.w);
+  const k = width / layers.art.w;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={[st.mount, { width: width + 2 * MOUNT }]}>
       <Canvas style={{ width, height }}>
-        <Group transform={[{ scale: width / layers.art.w }]}><Scene {...layers} /></Group>
+        <Group transform={[{ scale: k }]}><Scene {...layers} />{mark !== null ? <Outline id={layers.id} i={mark} k={k} /> : null}</Group>
       </Canvas>
     </View>
   );

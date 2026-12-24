@@ -5,7 +5,11 @@ import { AppError } from './error-words';
 
 export const BACKUP_KIND = 'petalday-year';
 export const backupName = (todayIso: string) => `petalday-${todayIso}.json`;
-export const makeBackup = (d: Data, now = Date.now()) => JSON.stringify({ kind: BACKUP_KIND, version: 1, savedAt: now, ...d });
+export function makeBackup(d: Data, now = Date.now()) {
+  const settings = { ...d.settings };
+  delete settings.rateAsked; // this phone's own note, nothing of the person's year
+  return JSON.stringify({ kind: BACKUP_KIND, version: 1, savedAt: now, ...d, settings });
+}
 
 const NOT_A_BACKUP = "This file isn't a Petalday backup. Choose the file Petalday saved, named like petalday-2027-01-15.json.";
 

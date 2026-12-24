@@ -7,6 +7,7 @@ import * as db from './db';
 import { blank, type Data, keyOf, type Settings } from './model';
 import { type PicId, PIECES } from './pictures';
 import { isPro, NEEDS_PRO } from './pro';
+import { asksUsed } from './rate';
 import { freeLeft, progressOf, usedPieces } from './year';
 import { AppError } from './error-words';
 
@@ -57,6 +58,8 @@ type Notice = { flash: { text: string; at: number } | null; problem: number; rea
 let notice: Notice = { flash: null, problem: readFailed ? 0 : db.loadProblem(), readFailed };
 function setNotice(n: Partial<Notice>) { notice = { ...notice, ...n }; }
 export const useNotices = (): Notice => useSyncExternalStore(subscribe, () => notice, () => notice);
+/** Nothing on the screen or in the saved year needs the person's attention. */
+export const allWell = (todayIso: string) => !readFailed && !notice.problem && !progressOf(data, data.settings.active, todayIso).ahead;
 export function dismissProblem() { setNotice({ problem: 0 }); commit({}); }
 export function setFlash(text: string) { setNotice({ flash: { text, at: performance.now() } }); commit({}); }
 
@@ -101,10 +104,12 @@ export function colourPiece(pic: PicId, i: number, todayIso: string) {
   if (why === 'pro') throw new AppError(NEEDS_PRO.more);
   if (why) throw new AppError(NOTHING_WAITING);
   const first = !data.started[pic];
+  const settings = { ...data.settings, rateAsked: asksUsed(data) };
   // After an older backup was restored, the count goes on from what was really used.
-  const settings = data.settings.used === undefined ? data.settings : { ...data.settings, used: usedPieces(data) + 1 };
+  if (settings.used !== undefined) settings.used = usedPieces(data) + 1;
   store(() => db.batch(() => {
-    if (settings !== data.settings) db.put('setting', 'used', settings.used);
+    if (settings.used !== undefined) db.put('setting', 'used', settings.used);
+    if (data.settings.rateAsked === undefined) db.put('setting', 'rateAsked', settings.rateAsked);
     if (first) db.put('picture', pic, todayIso);
     db.put('piece', key, todayIso);
   }));
@@ -123,6 +128,9 @@ export function replaceYear(backup: Data) {
   delete settings.used;
   const used = Math.max(usedPieces(data), usedPieces(backup));
   if (used > Object.keys(backup.pieces).length) settings.used = used;
+  delete settings.rateAsked;
+  const asked = Math.max(asksUsed(data), asksUsed({ ...backup, settings }));
+  if (asked) settings.rateAsked = asked; // a restore never starts the rating requests again
   const next: Data = { ...backup, settings };
   store(() => db.replaceAll(next));
   setNotice({ problem: 0 }); // what could not be read has been replaced
