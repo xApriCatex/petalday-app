@@ -46,8 +46,8 @@ async function run(full: boolean) {
   if (!full && names(planNow()) === held) return;
   held = null;
   if (full) await call(clearShown).catch(log);
+  let allowed: May | null = null;
   try {
-    let allowed: May | null = null;
     for (let pass = 0; pass < PASSES; pass++) {
       const waiting = await call(pending);
       const plan = planNow();
@@ -67,7 +67,7 @@ async function run(full: boolean) {
     throw new Error('the list never came right');
   } catch (e) {
     log(e);
-    publish({ failed: true });
+    publish({ failed: true, ...(allowed ? { may: allowed } : {}) });
   }
 }
 

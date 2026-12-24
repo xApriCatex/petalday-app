@@ -3,11 +3,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
 
-import Colour from '../../app/colour';
 import Today from '../../app/index';
 import Privacy from '../../app/privacy';
 import { addDays, dayAndDate, today } from '../../lib/dates';
-import { replaceYear, retryRead, getData, setSetting } from '../../lib/store';
+import { getData, replaceYear, setSetting, useNotices } from '../../lib/store';
 import { ratingMoment } from '../ask-rating';
 import { Reminder } from '../reminder';
 import { useReminderTap } from '../reminder-tap';
@@ -20,7 +19,7 @@ const mockPath = { now: '/' };
 const mockClock = { h24: true };
 const mockPro = { status: 'free', tell: new Set<() => void>() };
 const mockLeave: { f: void | (() => void) } = { f: undefined };
-const disk = { full: false, torn: false, mem: {} as Record<string, string> };
+const disk = { full: false, mem: {} as Record<string, string> };
 
 jest.mock('../../lib/notify', () => ({
   may: async () => { if (mockPhone.breaks) throw new Error('broken'); return mockPhone.may; },
@@ -41,6 +40,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, d
   const { View } = jest.requireActual('react-native');
   return <View {...p} />;
 } }));
+jest.mock('../../lib/store', () => { const real = jest.requireActual('../../lib/store'); return { ...real, useNotices: jest.fn(real.useNotices) }; });
 jest.mock('../../lib/db', () => jest.requireActual('../../lib/db.ts'));
 jest.mock('../../lib/pro', () => ({
   ...jest.requireActual('../../lib/pro.ts'), isPro: () => mockPro.status === 'owned', proSettled: () => mockPro.status !== 'checking',
@@ -50,7 +50,6 @@ jest.mock('../ui', () => { const real = jest.requireActual('../ui'); return { ..
 jest.mock('../painting', () => ({ MOUNT: 10, poster: () => new Promise(() => {}), useLayers: () => ({}), Hung: () => null }));
 jest.mock('../ask-rating', () => ({ ratingMoment: jest.fn(async () => {}) }));
 jest.mock('../../lib/rate', () => ({ ...jest.requireActual('../../lib/rate'), dropRating: jest.fn() }));
-jest.mock('../../app/colour', () => ({ __esModule: true, default: () => null }));
 
 const { startReminders } = jest.requireActual<typeof import('../../lib/reminders')>('../../lib/reminders');
 const { dropRating } = jest.requireMock<{ dropRating: jest.Mock }>('../../lib/rate');
@@ -83,20 +82,21 @@ beforeEach(async () => {
   jest.useFakeTimers({ now: new Date(2027, 4, 10, 12) });
   Object.assign(mockPhone, { may: 'ask', says: 'yes', wait: null, asked: 0, breaks: false, deaf: false, list: [] });
   mockNav.length = 0; mockPath.now = '/'; mockClock.h24 = true; mockPro.status = 'free';
-  disk.full = false; disk.torn = false; disk.mem = {};
+  disk.full = false; disk.mem = {};
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-    getItem: (k: string) => { if (disk.torn) throw new Error('read'); return disk.mem[k] ?? null; }, removeItem: (k: string) => { delete disk.mem[k]; },
+    getItem: (k: string) => { return disk.mem[k] ?? null; }, removeItem: (k: string) => { delete disk.mem[k]; },
     setItem: (k: string, v: string) => { if (disk.full) throw new Error('full'); disk.mem[k] = v; },
   } });
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   jest.spyOn(Linking, 'openSettings').mockResolvedValue();
   jest.mocked(useBigText).mockReturnValue(false);
+  jest.mocked(useNotices).mockImplementation(jest.requireActual<typeof import('../../lib/store')>('../../lib/store').useNotices);
   startReminders();
   await seed(1, 0, { on: false, at: 1140 });
   jest.clearAllMocks();
 });
-afterEach(async () => { await screen.unmount?.(); await rest(20_000); jest.useRealTimers(); });
+afterEach(async () => { await rest(20_000); jest.useRealTimers(); });
 
 describe('the switch', () => {
   test('off to begin with; on asks iOS, saves 19:00 and says what is really waiting', async () => {
@@ -248,14 +248,11 @@ describe('the one line of truth', () => {
   });
   test('a year that could not be read: said so, and the switch cannot be moved', async () => {
     mockPhone.may = 'yes'; await seed(1, 1, ON);
-    disk.torn = true;
-    let view!: Awaited<ReturnType<typeof render>>;
-    await jest.isolateModulesAsync(async () => { view = await render(<Reminder />); });
-    await view.unmount();
-    const { remindState } = jest.requireActual<typeof import('../../lib/remind-words')>('../../lib/remind-words');
-    expect(remindState({ d: getData(), pro: false, proKnown: true, unread: true, refused: false, may: 'yes', waiting: mockPhone.list, failed: false, now: new Date(), h24: true }))
-      .toEqual({ lines: ["Petalday couldn't open your year, so it can't show your reminder. Nothing about it was changed."] });
-    disk.torn = false; retryRead();
+    jest.mocked(useNotices).mockReturnValue({ readFailed: true, skipped: 0 } as ReturnType<typeof useNotices>);
+    await render(<Reminder />); await rest();
+    expect(lines()).toEqual(["Petalday couldn't open your year, so it can't show your reminder. Nothing about it was changed."]);
+    expect(screen.getByTestId('remind-switch').props.disabled).toBe(true);
+    expect(screen.queryByTestId('remind-time')).toBeNull();
   });
 });
 
@@ -350,5 +347,4 @@ test('the privacy page says exactly what the reminder does', async () => {
   await render(<Privacy />);
   expect(has("Petalday asks for one permission, and only if you turn on the daily reminder: to show notifications. The reminder is set on this phone, by the phone; nothing about it is sent to us or to any server. Turn it off in Petalday's Settings or in your iPhone's Settings. Petalday asks for no location and no photos. Restoring uses the phone's own file picker, which shows Petalday only the file you choose.")).toBe(true);
   expect(has(/your settings \(the time of the daily reminder too\) are saved in Petalday's own storage/)).toBe(true);
-  expect(Colour).toBeTruthy();
 });
