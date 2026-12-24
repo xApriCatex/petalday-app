@@ -1,4 +1,5 @@
 # Another picture is chosen, which opens its first piece at once; filled in with the button; run.sh then checks both pictures' pieces.
+# It is the second piece ever, reached without a second day because each picture has a piece of its own today: the rating's moment.
 appId: app.petalday
 name: Start another picture
 ---
@@ -27,7 +28,7 @@ name: Start another picture
     text: "Fill it in"
     waitToSettleTimeoutMs: 300
     retryTapIfNoChange: false
-# The finished picture shows for about five seconds: photographed when the robot is quick enough, never required.
+# The finished picture shows for about five seconds: photographed when the robot is quick enough. It is required in flow 01.
 - runFlow:
     when:
       visible: "One piece a day, and by .*"
@@ -36,7 +37,6 @@ name: Start another picture
 - extendedWaitUntil:
     visible: "Piece 1 of 365. The next piece comes tomorrow: the circled one."
     timeout: 30000
-# In the upgrade run this is the first piece coloured on the new version, so the rating's moment.
 # iOS decides itself whether Apple's rating prompt shows, so it is closed if it came and never required; run.sh checks that
 # the app noted exactly one request.
 - extendedWaitUntil:

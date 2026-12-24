@@ -20,7 +20,7 @@ export default function Privacy() {
       <Body>Petalday Pro is bought through Apple. Apple handles the payment; Petalday only learns whether this Apple account owns Pro, and remembers that in the phone&apos;s keychain and in a small file in its own storage, so Pro works offline. To check, the app asks Apple&apos;s store whether this account owns Pro, and for its price, when it starts, when you come back to it and when you open the Petalday Pro page.</Body>
 
       <H2>Ratings</H2>
-      <Body>After you have coloured a piece, Petalday may now and then ask Apple to show its standard rating prompt, and keeps a note on this phone that it asked. Apple handles any rating you give; Petalday learns nothing about it.</Body>
+      <Body>From your second piece on, Petalday may now and then ask Apple to show its standard rating prompt after you have coloured a piece, and keeps a note on this phone that it asked. Apple handles any rating you give; Petalday learns nothing about it.</Body>
 
       <H2>Permissions</H2>
       <Body>Petalday asks for no permissions: no location, no photos, no notifications. Restoring uses the phone&apos;s own file picker, which shows Petalday only the file you choose.</Body>

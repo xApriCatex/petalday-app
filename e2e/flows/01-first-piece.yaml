@@ -1,5 +1,7 @@
 # First launch from nothing: the welcome, one tap to the first piece, rubbed in with a finger until it completes itself, then
-# the rating prompt's moment. run.sh then checks the app's own database: that piece, the picture's start day, one request.
+# the look at the finished picture and the circled piece. The finished picture shows for about five seconds and a step here can
+# take four, so it is not waited for: run.sh photographs the phone from the moment the piece is saved, and fails when no
+# photograph shows it. run.sh also checks the app's own database: that piece, the picture's start day, no rating request yet.
 # The upgrade run starts with upgrade/01-first-piece.yaml instead; it must take every picture this flow takes at its top level.
 appId: app.petalday
 name: First run colours the first piece
@@ -68,18 +70,6 @@ name: First run colours the first piece
 - extendedWaitUntil:
     visible: "Piece 1 of 365. The next piece comes tomorrow: the circled one."
     timeout: 30000
-# iOS decides itself whether Apple's rating prompt shows, so it is closed if it came and never required; run.sh checks that
-# the app noted exactly one request.
-- extendedWaitUntil:
-    visible: "Not Now"
-    timeout: 10000
-    optional: true
-- runFlow:
-    when:
-      visible: "Not Now"
-    commands:
-      - takeScreenshot: 04a-rating
-      - tapOn: "Not Now"
 - waitForAnimationToEnd
 - takeScreenshot: 04-coloured
 - tapOn: "See the picture"

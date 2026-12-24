@@ -21,6 +21,17 @@ test('run.sh runs every flow, in order', () => {
   expect(list).toEqual(flows.map(f => f.replace('.yaml', '')).sort());
 });
 
+// The first piece brings the finished picture and no rating request; the second piece ever, in flow 06, brings the request.
+test('the robot must see the finished picture after the first piece, and the rating asked about at the second piece only', () => {
+  const run = readFileSync(join(dir, '../run.sh'), 'utf8');
+  const after = (n: string) => new RegExp(`^ {4}${n}-\\*\\)\\n([\\s\\S]*?);;$`, 'm').exec(run)![1];
+  expect(run).toMatch(/^ {2}case "\$F" in 01-\*\) if \[ -z "\$OLD_APP" \]; then photograph_glimpse &/m);
+  expect(after('01')).toMatch(/check_glimpse\.py" "\$OUT\/glimpse" \|\| FAILED=1/);
+  expect(after('01')).toContain('"1|0;" "$RATED" || FAILED=1');
+  expect(after('06')).toContain('"1|1;" "$RATED" || FAILED=1');
+  expect(flows.filter(f => read(f).includes('Not Now'))).toEqual(['06-another-picture.yaml']);
+});
+
 test('a flow for the version on the store stands in for one of the same name, and takes every picture that one must take', () => {
   const pictures = (f: string) => [...read(f).matchAll(/^- takeScreenshot: (\S+)$/gm)].map(m => m[1]);
   expect(older.length).toBeGreaterThan(0);

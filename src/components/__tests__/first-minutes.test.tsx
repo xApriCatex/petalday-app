@@ -7,9 +7,11 @@ import { AccessibilityInfo, Alert, AppState } from 'react-native';
 import Colour from '../../app/colour';
 import Today from '../../app/index';
 import Pictures from '../../app/pictures';
+import Privacy from '../../app/privacy';
 import Welcome from '../../app/welcome';
 import { addDays, longDate, today } from '../../lib/dates';
-import { dropRating, SETTLE_MS } from '../../lib/rate';
+import type { PicId } from '../../lib/pictures';
+import { ASK_AT, dropRating, SETTLE_MS } from '../../lib/rate';
 import { getData, replaceYear, setSetting } from '../../lib/store';
 import { notify } from '../confirm';
 import { useBigText } from '../ui';
@@ -19,6 +21,8 @@ const mockNav: string[] = [];
 const mockRuns: Anim[] = []; // animations started, in order; land() ends them
 const mockSet: number[] = []; // numbers set at once, with no animation
 const mockPan: Record<string, (e?: { x: number; y: number }) => void> = {};
+const mockTouch = { on: false }; // whether the rubbing gesture is switched on
+const mockArt = { drawn: true };
 const mockFocus: (() => void | (() => void))[] = [];
 const mockMarks: number[] = [];
 const disk = { full: false, mem: {} as Record<string, string> };
@@ -34,7 +38,7 @@ jest.mock('../painting', () => {
   const { Text } = jest.requireActual('react-native');
   return {
     MOUNT: 10, mount: {}, pathsOf: () => ({}), Scene: () => null, Painting: () => null, poster: () => new Promise(() => {}),
-    useLayers: (id: string) => ({ id, art: { w: 967, h: 1200 }, color: {}, ink: {} }),
+    useLayers: (id: string) => ({ id, art: { w: 967, h: 1200 }, color: mockArt.drawn ? {} : null, ink: mockArt.drawn ? {} : null }),
     Ring: (p: { i: number }) => { mockMarks.push(p.i); return null; },
     Hung: (p: { mark?: number | null }) => <Text>{`circled: ${p.mark ?? 'none'}`}</Text>,
   };
@@ -61,7 +65,8 @@ jest.mock('react-native-reanimated', () => ({
 jest.mock('react-native-worklets', () => ({ scheduleOnRN: (f: () => void) => f() }));
 jest.mock('react-native-gesture-handler', () => {
   const pan: Record<string, unknown> = {};
-  for (const k of ['runOnJS', 'minDistance', 'maxPointers', 'enabled']) pan[k] = () => pan;
+  for (const k of ['runOnJS', 'minDistance', 'maxPointers']) pan[k] = () => pan;
+  pan.enabled = (on: boolean) => { mockTouch.on = on; return pan; };
   for (const k of ['onBegin', 'onUpdate', 'onFinalize']) pan[k] = (f: () => void) => { mockPan[k] = f; return pan; };
   return { Gesture: { Pan: () => pan }, GestureDetector: ({ children }: { children: unknown }) => children };
 });
@@ -74,16 +79,17 @@ const has = (words: string | RegExp) => screen.queryByText(words) !== null;
 const FINISH = longDate('2027-12-23');
 /** An empty year. A restore keeps the free pieces used, so that count is put back by hand. */
 const empty = () => { replaceYear({ started: {}, pieces: {}, settings: { active: 'trellis', onboarded: true } }); setSetting('used', 0); setSetting('rateAsked', 0); };
-/** `n` pieces of Trellis, one a day, the last of them today (or `late` days ago). */
-const seed = (n: number, late = 0) => {
+/** `n` pieces of one picture, one a day, the last of them today (or `late` days ago). */
+const seed = (n: number, late = 0, pic: PicId = 'trellis') => {
   empty();
   const start = addDays(today(), 1 - n - late);
-  replaceYear({ started: { trellis: start }, pieces: Object.fromEntries(Array.from({ length: n }, (_, i) => [`trellis:${i}`, addDays(start, i)])), settings: { active: 'trellis', onboarded: true } });
+  replaceYear({ started: { [pic]: start }, pieces: Object.fromEntries(Array.from({ length: n }, (_, i) => [`${pic}:${i}`, addDays(start, i)])), settings: { active: pic, onboarded: true } });
 };
-/** The colouring screen, laid out and moved in on its piece. */
+const layOut = () => fireEvent(screen.getByTestId('stage'), 'layout', { nativeEvent: { layout: { width: 375, height: 470 } } });
+/** The colouring screen, laid out; land() moves it in on its piece. */
 const openPiece = async () => {
   const view = await render(<Colour />);
-  await fireEvent(screen.getByTestId('stage'), 'layout', { nativeEvent: { layout: { width: 375, height: 470 } } });
+  await layOut();
   await pass(10);
   return view;
 };
@@ -94,10 +100,14 @@ const openToday = async () => {
   await act(async () => { leave = mockFocus[0](); });
   return async () => { if (leave) leave(); await view.unmount(); };
 };
-/** The finger goes down at one place, across to another and is lifted. */
-const drag = (from: [number, number], to: [number, number]) => act(async () => {
-  mockPan.onBegin({ x: from[0], y: from[1] }); mockPan.onUpdate({ x: to[0], y: to[1] }); mockPan.onFinalize();
+/** The finger goes down at the first place, along the others and is lifted. A gesture that is switched off hears nothing of it. */
+const drag = (...at: [number, number][]) => act(async () => {
+  if (!mockTouch.on) return;
+  const [down, ...on] = at.map(([x, y]) => ({ x, y }));
+  mockPan.onBegin(down); on.forEach(p => mockPan.onUpdate(p)); mockPan.onFinalize();
 });
+/** One stroke to and fro, over the whole of the piece and beyond it. */
+const rubAll = () => drag(...Array.from({ length: 24 }, (_, i): [number, number] => [i % 4 === 0 || i % 4 === 3 ? 30 : 345, 60 + Math.floor(i / 2) * 32]));
 
 let request: jest.SpyInstance;
 let reader: jest.SpyInstance;
@@ -106,7 +116,7 @@ let toApp: ((s: string) => void)[] = [];
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date(2026, 11, 24, 12) });
   mockNav.length = 0; mockRuns.length = 0; mockSet.length = 0; mockMarks.length = 0; mockFocus.length = 0;
-  disk.full = false; disk.mem = {}; toApp = [];
+  disk.full = false; disk.mem = {}; toApp = []; mockTouch.on = false; mockArt.drawn = true;
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
     getItem: (k: string) => disk.mem[k] ?? null, removeItem: (k: string) => { delete disk.mem[k]; },
     setItem: (k: string, v: string) => { if (disk.full) throw new Error('full'); disk.mem[k] = v; },
@@ -197,6 +207,67 @@ describe('the rubbing', () => {
     await drag([150, 260], [230, 210]);
     expect(has('Keep rubbing, right up to the edges.')).toBe(true);
     expect(Object.keys(getData().pieces)).toHaveLength(0);
+    await rubAll();
+    expect(Object.keys(getData().pieces)).toEqual(['trellis:0']);
+  });
+  test('a quick first stroke counts, and ends the moving in at once', async () => {
+    await openPiece();
+    expect(mockRuns).toHaveLength(1); // still moving in
+    expect(mockSet).toEqual([]);
+    await drag([150, 260], [230, 210]);
+    expect(mockSet).toEqual([1]);
+    expect(has('Keep rubbing, right up to the edges.')).toBe(true);
+    await rubAll();
+    expect(Object.keys(getData().pieces)).toEqual(['trellis:0']);
+  });
+  test('the words ask for a stroke exactly when one would count, also before the phone has said whether things may move', async () => {
+    reader.mockReturnValue(new Promise(() => {}));
+    const asks = () => [has('Rub the shape with your finger to colour it.'), mockTouch.on];
+    mockArt.drawn = false;
+    const a = await render(<Colour />); expect(asks()).toEqual([false, false]);
+    await layOut(); expect(asks()).toEqual([false, false]);
+    expect(has('Opening the picture…')).toBe(true);
+    await a.unmount();
+    mockArt.drawn = true;
+    await render(<Colour />); expect(asks()).toEqual([false, false]);
+    await layOut(); expect(asks()).toEqual([true, true]);
+    await rubAll();
+    expect(Object.keys(getData().pieces)).toEqual(['trellis:0']);
+    expect(mockTouch.on).toBe(false);
+  });
+});
+
+describe('a piece the phone could not save', () => {
+  const WORDS = "It isn't saved yet. No need to rub again, just tap Try again.";
+  test('rubbed enough: one message, words that say what to do, and one tap does it', async () => {
+    setSetting('active', 'wreath');
+    await openPiece(); await land();
+    disk.full = true; await rubAll();
+    expect(Alert.alert).toHaveBeenCalledTimes(1); // not one for every point of the stroke
+    expect(has(WORDS)).toBe(true);
+    expect(has(/Keep rubbing/)).toBe(false);
+    expect(screen.queryByLabelText('Fill it in')).toBeNull();
+    await tap('Try again');
+    expect(Alert.alert).toHaveBeenCalledTimes(2);
+    expect(has(WORDS)).toBe(true);
+    disk.full = false; await tap('Try again');
+    expect(Object.keys(getData().pieces)).toEqual(['wreath:0']);
+  });
+  test('a touch on the picture tries again too', async () => {
+    setSetting('active', 'wreath');
+    await openPiece(); await land();
+    disk.full = true; await rubAll();
+    disk.full = false; await drag([180, 200], [185, 200]);
+    expect(Object.keys(getData().pieces)).toEqual(['wreath:0']);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+  });
+  test('filled in with the button: the words stay until it is saved', async () => {
+    setSetting('active', 'wreath');
+    await openPiece(); await land();
+    disk.full = true; await tap('Fill it in');
+    expect(has(WORDS)).toBe(true);
+    await drag([150, 260], [230, 210]);
+    expect(has(WORDS)).toBe(true);
   });
 });
 
@@ -264,58 +335,84 @@ describe('43y: nothing moves by itself with VoiceOver or Reduce Motion on, or wh
 
 describe('the rating is asked for at that moment only (41r, 43fx)', () => {
   const colourOne = async () => { const view = await openPiece(); await land(); await tap('Fill it in'); return view; };
-  test('once the first piece is in the picture and nothing moves', async () => {
-    await colourOne(); await pass(SETTLE_MS * 2);
-    expect(request).not.toHaveBeenCalled(); // the glimpse is still on
+  /** The second piece ever, on the second day: the first one that may ask. */
+  const second = () => { seed(1, 1); return colourOne(); };
+  test('not after the first piece, neither there nor on Today', async () => {
+    const view = await colourOne(); await land(); await pass(SETTLE_MS * 2); await view.unmount();
+    await openToday(); await pass(SETTLE_MS * 2);
+    expect(request).not.toHaveBeenCalled();
+    expect(getData().settings.rateAsked).toBe(0);
+  });
+  test('once the second piece is in the picture and nothing moves', async () => {
+    await second(); await pass(SETTLE_MS * 2);
+    expect(request).not.toHaveBeenCalled(); // the picture is still moving back
     await land(); await pass(SETTLE_MS);
     expect(request).toHaveBeenCalledTimes(1);
     expect(getData().settings.rateAsked).toBe(1);
   });
+  test('the first piece of another picture on the same day is a second piece too, asked about after its glimpse', async () => {
+    seed(1); setSetting('active', 'roses');
+    await colourOne(); await pass(SETTLE_MS * 2);
+    expect(has(/looks like this/)).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+    await land(); await pass(SETTLE_MS);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+  test('the privacy page says from which piece on', async () => {
+    await render(<Privacy />);
+    expect(ASK_AT[0]).toBe(2);
+    expect(has(/^From your second piece on, Petalday may now and then ask Apple to show its standard rating prompt after you have colou?red a piece/)).toBe(true);
+  });
   test('gone back to Today before it came, it is asked there, once', async () => {
-    const view = await colourOne(); await land(); await pass(500); await view.unmount();
+    const view = await second(); await land(); await pass(500); await view.unmount();
     await openToday(); await pass(SETTLE_MS * 2);
     expect(request).toHaveBeenCalledTimes(1);
   });
   test('gone on to Settings, sharing or the picture up close, it is dropped for good', async () => {
-    const view = await colourOne(); await view.unmount();
+    const view = await second(); await view.unmount();
     const leave = await openToday(); await pass(500); await leave(); await pass(SETTLE_MS);
     await openToday(); await pass(SETTLE_MS);
     expect(request).not.toHaveBeenCalled();
     expect(getData().settings.rateAsked).toBe(0);
   });
   test('tapping Share drops it, before the picture is even made', async () => {
-    const view = await colourOne(); await view.unmount();
+    const view = await second(); await view.unmount();
     await openToday(); await pass(500);
     await fireEvent.press(screen.getByLabelText('Share it so far')); await pass(SETTLE_MS);
     expect(request).not.toHaveBeenCalled();
   });
   test('the app left and opened again hours later: nothing comes up', async () => {
-    const view = await colourOne(); await land(); await pass(500);
+    const view = await second(); await land(); await pass(500);
     await act(async () => { toApp.forEach(f => f('background')); });
     await pass(3 * 3600_000);
     await act(async () => { toApp.forEach(f => f('active')); });
     await view.unmount(); await openToday(); await pass(SETTLE_MS);
     expect(request).not.toHaveBeenCalled();
   });
-  test('never after a piece that could not be saved at first, but after the next one', async () => {
-    const view = await openPiece(); await land();
+  // A picture for each: a refused piece is remembered for as long as the app runs, so for the rest of this file.
+  test.each([['on the same screen', 'wreath'], ['after backing out and opening it again', 'roses']] as const)('never after a piece that could not be saved at first, saved %s; but after the next one', async (_, pic) => {
+    seed(1, 1, pic);
+    let view = await openPiece(); await land();
     disk.full = true; await tap('Fill it in');
     expect(Alert.alert).toHaveBeenCalledTimes(1);
-    disk.full = false; await tap('Fill it in'); await land(); await pass(SETTLE_MS);
-    expect(Object.keys(getData().pieces)).toEqual(['trellis:0']);
-    expect(request).not.toHaveBeenCalled();
+    disk.full = false;
+    if (pic === 'roses') { await view.unmount(); await (await openToday())(); view = await openPiece(); await land(); }
+    await tap(pic === 'roses' ? 'Fill it in' : 'Try again'); await land(); await pass(SETTLE_MS);
+    expect(Object.keys(getData().pieces)).toEqual([`${pic}:0`, `${pic}:1`]);
     await view.unmount();
+    const leave = await openToday(); await pass(SETTLE_MS); await leave();
+    expect(request).not.toHaveBeenCalled();
     jest.setSystemTime(new Date(2026, 11, 25, 12));
     await colourOne(); await land(); await pass(SETTLE_MS);
     expect(request).toHaveBeenCalledTimes(1);
   });
   test('a message on the screen, or a year that needs attention, ends the moment', async () => {
-    const view = await colourOne(); await land(); await pass(500);
+    const view = await second(); await land(); await pass(500);
     notify('A message', 'about anything'); await pass(SETTLE_MS);
     expect(request).not.toHaveBeenCalled();
     await view.unmount();
     // The picture on the screen has days still to come, so Today is offering to move them back.
-    empty(); const again = await colourOne(); await again.unmount();
+    const again = await second(); await again.unmount();
     await openToday(); await pass(500);
     const d = getData();
     await act(async () => { replaceYear({ ...d, started: { ...d.started, roses: '2028-01-01' }, pieces: { ...d.pieces, 'roses:0': '2028-01-01' }, settings: { ...d.settings, active: 'roses' } }); });
@@ -329,6 +426,18 @@ describe('the rating is asked for at that moment only (41r, 43fx)', () => {
     expect(mockNav).toEqual(['replace /pro']);
     await view.unmount(); await openToday(); await pass(SETTLE_MS);
     expect(request).not.toHaveBeenCalled();
+  });
+  test('gone on to colour another, it is dropped, and the next piece earns a new one', async () => {
+    seed(1, 3);
+    const view = await colourOne(); await land();
+    await tap('Colour another');
+    expect(mockNav).toEqual([]);
+    expect(has('Opening the picture…')).toBe(true); // the next piece, not laid out yet
+    await view.unmount();
+    const leave = await openToday(); await pass(SETTLE_MS); await leave();
+    expect(request).not.toHaveBeenCalled();
+    await colourOne(); await land(); await pass(SETTLE_MS);
+    expect(request).toHaveBeenCalledTimes(1);
   });
   test('an update from the live version asks nothing on opening, and one asked before stays unasked at the next piece', async () => {
     for (const n of [1, 2, 3, 40]) {

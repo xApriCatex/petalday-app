@@ -10,13 +10,15 @@ export class Rubbing {
   private hit = new Set<number>();
   private last: Pt | null = null;
   private over = false;
+  private refused = false; // saving it failed: the rest of that stroke counts for nothing
   private samples: readonly Pt[];
 
   constructor(samples: readonly Pt[]) { this.samples = samples; }
 
   /** The finger is now at `p`. Null once the piece is done. `tick` is true now and then, for a small tap in the hand. */
   to(p: Pt, start: boolean, r: number): { path: SkPath; tick: boolean; enough: boolean } | null {
-    if (this.over) return null;
+    if (start) this.refused = false;
+    if (this.over || this.refused) return null;
     const first = start || !this.last;
     const from = first ? p : this.last!;
     this.last = p;
@@ -38,6 +40,6 @@ export class Rubbing {
     return true;
   }
 
-  /** It couldn't be saved: it can be tried again. */
-  reopen() { this.over = false; }
+  /** It couldn't be saved: the next stroke may try again. The rest of this one may not, or every point of it would bring a message. */
+  reopen() { this.over = false; this.refused = true; }
 }

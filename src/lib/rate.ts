@@ -1,8 +1,9 @@
 // Apple's own "enjoying Petalday?" rating prompt, asked only once the app has done its job: a piece has just been
-// coloured and the person is looking at it in the picture. The first time after the very first piece (43fx: until 1.0.1
-// it was the third, which nobody can reach before their third day), and again at the hundredth. Never on opening the
-// app, never while something is wrong, never in Petalday's own words. iOS itself shows it at most 3 times a year and may
-// show nothing.
+// coloured and the person is looking at it in the picture. The first time after the second piece ever, normally on the
+// second day: the first comes about a minute into the first visit, and Apple's guidance is to ask people who have shown
+// they use the app (until 1.0.1 it was a picture's third, on the third day at the earliest). Again at the hundredth.
+// Never on opening the app, never while something is wrong, never in Petalday's own words. iOS itself shows it at most
+// 3 times a year and may show nothing.
 // A moment is used or lost, never kept for later: leaving the app, going anywhere but the picture, a failure or time gone
 // by drops it, and the next piece coloured earns a new one. Kept, it would come up hours later over something else.
 import { AppState } from 'react-native';
@@ -11,7 +12,7 @@ import * as StoreReview from 'expo-store-review';
 import type { Data } from './model';
 
 /** Asked when this many pieces are coloured in all. */
-export const ASK_AT = [1, 100];
+export const ASK_AT = [2, 100];
 /** Up to 1.0.1 nothing was stored about asking, and the prompt came when one picture reached these. */
 const OLD_ASK_AT = [3, 100];
 const passed = (at: readonly number[], n: number) => at.filter(t => n >= t).length;
@@ -36,8 +37,14 @@ let watch: { remove: () => void } | null = null;
 // By both clocks, whichever says more: the steady one may stand still while the phone sleeps, the other can be set back.
 const fresh = (e: NonNullable<typeof earned>) => Math.max(performance.now() - e.steady, Date.now() - e.wall) < FRESH_MS;
 
-/** Call when a piece was coloured and saved, with nothing wrong. */
-export function noteColoured(): void {
+/** Pieces the phone refused to save at first, for as long as the app runs: whenever one is coloured after all, on whichever
+ *  screen, it is not a clean success. */
+const refused = new Set<string>();
+export function noteRefused(piece: string): void { refused.add(piece); }
+
+/** Call when a piece was coloured and saved. */
+export function noteColoured(piece: string): void {
+  if (refused.has(piece)) { dropRating(); return; }
   earned = { steady: performance.now(), wall: Date.now() };
   watch ??= AppState.addEventListener('change', s => { if (s !== 'active') dropRating(); });
 }

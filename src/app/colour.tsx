@@ -16,10 +16,10 @@ import { useStill } from '@/components/still';
 import { Body, Button, Muted } from '@/components/ui';
 import { currentDay, recheckDay, useToday } from '@/lib/clock';
 import { longDate } from '@/lib/dates';
-import { parseKey } from '@/lib/model';
+import { keyOf, parseKey } from '@/lib/model';
 import { artOf, type PicId, PIECES } from '@/lib/pictures';
 import { usePro } from '@/lib/pro';
-import { dropRating, noteColoured } from '@/lib/rate';
+import { dropRating, noteColoured, noteRefused } from '@/lib/rate';
 import { Rubbing } from '@/lib/rubbing';
 import { blockedBy, colourPiece, useData } from '@/lib/store';
 import { say } from '@/lib/words';
@@ -27,7 +27,8 @@ import { CIRCLED, finishDay, nextWords, progressOf, suggested, tomorrowsPiece } 
 import { S, themed } from '@/theme';
 
 const BRUSH = 24; // half the brush's width, in points
-const RUB = { start: 'Rub the shape with your finger to colour it.', gaps: 'Keep rubbing, right up to the edges.', missed: 'Rub inside the outlined shape.' };
+const RUB = { start: 'Rub the shape with your finger to colour it.', gaps: 'Keep rubbing, right up to the edges.', missed: 'Rub inside the outlined shape.',
+  unsaved: "It isn't saved yet. No need to rub again, just tap Try again." };
 
 export default function Colour() {
   const d = useData();
@@ -69,12 +70,10 @@ function OnePiece({ pic, i, done, waiting, next, tomorrow, finishes, needsPro, o
   const layers = useLayers(pic, others);
   const drawn = !!layers.color && !!layers.ink;
   const still = useStill();
-  const [moved, setMoved] = useState(false);
-  const arrived = moved || still === true; // the picture has finished moving in
   // What follows the piece: 'glimpse' (a picture's first piece only: the finished picture shows for a moment), then 'rest'.
   const [after, setAfter] = useState<'glimpse' | 'moving' | 'rest' | null>(null);
-  const [short, setShort] = useState<'gaps' | 'missed' | null>(null); // the finger was lifted before the piece was covered
-  const [refused, setRefused] = useState(false); // this piece couldn't be saved at first
+  // The finger was lifted before the piece was covered ('gaps', 'missed'), or the phone refused to save it ('unsaved', until it is).
+  const [short, setShort] = useState<'gaps' | 'missed' | 'unsaved' | null>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const finished = done.has(i);
 
@@ -97,12 +96,12 @@ function OnePiece({ pic, i, done, waiting, next, tomorrow, finishes, needsPro, o
   }, [out.k, out.x, out.y, inn.k, inn.x, inn.y]);
 
   const ready = box.w > 0;
+  const open = ready && drawn; // a stroke counts from now on, and only now do the words ask for one
   useEffect(() => {
-    if (!ready || !drawn || still === null || after) return;
+    if (!open || still === null || after) return;
     if (still) { move.set(1); return; } // VoiceOver or Reduce Motion: it opens where it would have ended
-    const there = () => setMoved(true);
-    move.set(withDelay(250, withTiming(1, { duration: 800, easing: Easing.inOut(Easing.cubic) }, ended => { 'worklet'; if (ended) scheduleOnRN(there); })));
-  }, [ready, drawn, still, after, move]);
+    move.set(withDelay(250, withTiming(1, { duration: 800, easing: Easing.inOut(Easing.cubic) })));
+  }, [open, still, after, move]);
 
   // The piece is in the picture and nothing moves any more: the moment to ask for a rating, if one is due.
   useEffect(() => {
@@ -119,8 +118,13 @@ function OnePiece({ pic, i, done, waiting, next, tomorrow, finishes, needsPro, o
     if (!rubbing.end()) return;
     const before = done.size;
     recheckDay(); // the date as it is now, not as it was when the screen opened
-    if (!attempt(() => colourPiece(pic, i, currentDay()), "Couldn't colour it")) { rubbing.reopen(); setRefused(true); return; }
-    if (!refused) noteColoured();
+    if (!attempt(() => colourPiece(pic, i, currentDay()), "Couldn't colour it")) {
+      rubbing.reopen();
+      setShort('unsaved');
+      noteRefused(keyOf(pic, i));
+      return;
+    }
+    noteColoured(keyOf(pic, i));
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     AccessibilityInfo.announceForAccessibility(say(`Coloured. ${before + 1} of ${PIECES}.`));
     if (still !== false) { fill.set(1); move.set(0); setAfter('rest'); return; }
@@ -139,20 +143,22 @@ function OnePiece({ pic, i, done, waiting, next, tomorrow, finishes, needsPro, o
   const rub = (x: number, y: number, start: boolean) => {
     const r = rubbing.to([(x - inn.x) / inn.k, (y - inn.y) / inn.k], start, BRUSH / inn.k);
     if (!r) return;
+    if (start) move.set(1); // a finger put down while the picture is still moving in ends that at once: this stroke counts
     rubbed.set(r.path);
     if (r.tick) void Haptics.selectionAsync().catch(() => {});
     if (r.enough) finish();
   };
 
-  const pan = Gesture.Pan().runOnJS(true).minDistance(0).maxPointers(1).enabled(!finished && arrived)
-    .onBegin(e => rub(e.x, e.y, true)).onUpdate(e => rub(e.x, e.y, false)).onFinalize(() => setShort(rubbing.short()));
+  const pan = Gesture.Pan().runOnJS(true).minDistance(0).maxPointers(1).enabled(!finished && open)
+    .onBegin(e => rub(e.x, e.y, true)).onUpdate(e => rub(e.x, e.y, false)).onFinalize(() => setShort(s => (s === 'unsaved' ? s : rubbing.short())));
+  const fillLabel = short === 'unsaved' ? 'Try again' : 'Fill it in';
 
   const all = { x: 0, y: 0, width: art.w, height: art.h };
   return (
     <SafeAreaView style={st.page} edges={['left', 'right', 'bottom']}>
       <GestureDetector gesture={pan}>
         <View style={st.stage} testID="stage" onLayout={(e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-          accessible accessibilityLabel={say(finished ? 'The picture with your new piece' : 'The piece to colour. Use the Fill it in button below.')}>
+          accessible accessibilityLabel={say(finished ? 'The picture with your new piece' : `The piece to colour. Use the ${fillLabel} button below.`)}>
           {ready ? (
             <Canvas style={{ flex: 1 }}>
               <Group transform={transform}>
@@ -181,13 +187,13 @@ function OnePiece({ pic, i, done, waiting, next, tomorrow, finishes, needsPro, o
             <Body style={st.mid}>{done.size >= PIECES ? 'That was the last piece. Your picture is finished.'
               : after === 'glimpse' && finishes ? `One piece a day, and by ${longDate(finishes)} it looks like this.`
               : `Piece ${done.size} of ${PIECES}.${waiting ? '' : ` ${tomorrow === null ? next : CIRCLED}`}`}</Body>
-            {waiting ? <Button label="Colour another" onPress={needsPro ? () => { dropRating(); router.replace('/pro'); } : onNext} hint={`${waiting} waiting`} /> : null}
+            {waiting ? <Button label="Colour another" onPress={() => { dropRating(); if (needsPro) router.replace('/pro'); else onNext(); }} hint={`${waiting} waiting`} /> : null}
             <Button label="See the picture" kind={waiting ? 'quiet' : 'primary'} onPress={() => router.dismissTo('/')} />
           </>
         ) : (
           <>
-            <Muted style={st.mid}>{drawn ? RUB[short ?? 'start'] : 'Opening the picture…'}</Muted>
-            <Button label="Fill it in" kind="quiet" disabled={!drawn} onPress={finish} hint="Colours the piece without rubbing" />
+            <Muted style={st.mid}>{open ? RUB[short ?? 'start'] : 'Opening the picture…'}</Muted>
+            <Button label={fillLabel} kind={short === 'unsaved' ? 'primary' : 'quiet'} disabled={!drawn} onPress={finish} hint="Colours the piece without rubbing" />
           </>
         )}
       </View>

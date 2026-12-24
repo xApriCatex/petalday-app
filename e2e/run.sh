@@ -117,7 +117,8 @@ check_rows() {
   return 1
 }
 
-# How many rating requests the app says it has used up; no row before the first piece coloured on 1.1.0.
+# How many rating requests the app says it has used up; no row before the first piece coloured on 1.1.0, then 0 until the
+# second piece ever (flow 06).
 RATED="select count(*), max(json) from item where kind = 'setting' and id = 'rateAsked'"
 
 # Maestro's helper on the phone never answering at all (its log ends still polling "XCUITest driver status check",
@@ -158,6 +159,28 @@ close_app() {
   echo "FAILED: the app was still running 10 s after it was closed"; return 1
 }
 
+# The finished picture shows for about five seconds after the first piece, and one step of the robot's can take four: too short
+# to be waited for (43af). So the phone is photographed for 8 s from the moment the piece is saved, and check_glimpse.py looks
+# for the picture in the photographs. The app's database is only ever copied here: reading the real one could hold up the app's saving.
+photograph_glimpse() {
+  local DIR="$OUT/glimpse" FILE="" N=0 END X
+  mkdir -p "$DIR"
+  while :; do
+    if [ -z "$FILE" ]; then FILE="$(db)"; [ -n "$FILE" ] || { sleep 1; continue; }; fi
+    if ! cmp -s "$FILE" "$DIR/last.db"; then
+      cp "$FILE" "$DIR/last.db" 2>/dev/null; rm -f "$DIR"/copy.db*
+      for X in "" -wal; do [ -f "$FILE$X" ] && cp "$FILE$X" "$DIR/copy.db$X" 2>/dev/null; done
+      [ "$(sqlite3 "$DIR/copy.db" "select count(*) from item where kind = 'piece'" 2>/dev/null)" = 1 ] && break
+    fi
+    sleep 0.2
+  done
+  END=$((SECONDS + 8))
+  while [ $SECONDS -lt $END ]; do
+    N=$((N + 1)); xcrun simctl io "$UDID" screenshot --type=jpeg "$DIR/$(printf %02d $N).jpg" >/dev/null 2>&1
+  done
+}
+python3 "$HERE/check_glimpse.py" --selftest || { echo "ROBOT RUN FAILED: check_glimpse.py misjudged its samples"; exit 1; }
+
 # One warm-up start of the robot, judged by nothing, so flow 01 meets a settled phone (43fq). It has its own time limit.
 maestro --device "$UDID" test "$HERE/warmup.yaml" --debug-output="$OUT/warmup" --flatten-debug-output >"$OUT/warmup.txt" 2>&1 &
 WARM=$!
@@ -197,6 +220,8 @@ for F in $FLOWS; do
   fi
   if [ ! -f "$FLOW" ]; then echo "FAILED: flow $F.yaml is missing"; FAILED=1; continue; fi
   VERDICT=fail
+  CAMERA=""
+  case "$F" in 01-*) if [ -z "$OLD_APP" ]; then photograph_glimpse & CAMERA=$!; fi ;; esac  # the old version of an upgrade run has no such look
   for TRY in 1 2; do
     close_app || { FAILED=1; CODE=1; break; }
     maestro --device "$UDID" test "$FLOW" \
@@ -218,6 +243,10 @@ for F in $FLOWS; do
     fi
     break
   done
+  if [ -n "$CAMERA" ]; then
+    [ $CODE -ne 0 ] || for _ in $(seq 1 20); do kill -0 "$CAMERA" 2>/dev/null || break; sleep 1; done
+    kill "$CAMERA" 2>/dev/null; wait "$CAMERA" 2>/dev/null
+  fi
   if [ $CODE -ne 0 ]; then
     FAILED=1
     echo "FAILED: $F (exit $CODE)."
@@ -236,12 +265,16 @@ for F in $FLOWS; do
   case "$F" in
     01-*)
       check_rows "holds the first piece of Trellis and its start day" "trellis|1|1;" "select (select id from item where kind = 'picture'), (select count(*) from item where kind = 'piece'), (select count(*) from item where kind = 'piece' and id = 'trellis:0')" || { FAILED=1; break; }
-      # The first piece is the rating's moment; the old version of an upgrade run knows nothing of that note.
-      if [ -z "$OLD_APP" ]; then check_rows "notes one rating request" "1|1;" "$RATED" || FAILED=1; fi ;;
+      # One piece is too early for a rating request; the old version of an upgrade run knows nothing of that note.
+      if [ -z "$OLD_APP" ]; then
+        check_rows "notes no rating request after the first piece" "1|0;" "$RATED" || FAILED=1
+        python3 "$HERE/check_glimpse.py" "$OUT/glimpse" || FAILED=1
+      fi ;;
     02-*)
       check_rows "still holds that one piece, with its date" "trellis:0|\"$DAY0\"|\"$DAY0\";" "select id, json, (select json from item where kind = 'picture' and id = 'trellis') from item where kind = 'piece'" || FAILED=1
       # Opening the app never asks for a rating, just after an update least of all.
-      if [ -n "$OLD_APP" ]; then check_rows "notes no rating request after the update" "0|;" "$RATED" || FAILED=1; fi ;;
+      if [ -n "$OLD_APP" ]; then check_rows "notes no rating request after the update" "0|;" "$RATED" || FAILED=1
+      else check_rows "still notes no rating request" "1|0;" "$RATED" || FAILED=1; fi ;;
     03*|05-*)
       check_rows "unchanged after looking round" "1|1;" "select (select count(*) from item where kind = 'piece'), (select count(*) from item where kind = 'picture')" || FAILED=1 ;;
     04-*)
@@ -250,6 +283,7 @@ for F in $FLOWS; do
     06-*)
       check_rows "holds a first piece of each of two pictures" "roses:0;trellis:0;" "select id from item where kind = 'piece' order by id" || FAILED=1
       check_rows "has Rose Wreaths as the chosen picture" "\"roses\";" "select json from item where kind = 'setting' and id = 'active'" || FAILED=1
+      # The second piece ever is the rating's moment, in an ordinary run and after an update alike.
       check_rows "notes one rating request" "1|1;" "$RATED" || FAILED=1 ;;
   esac
 done
