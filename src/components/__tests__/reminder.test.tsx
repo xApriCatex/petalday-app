@@ -1,5 +1,7 @@
 // The reminder as a person meets it: the section on the Settings page in every state, the quiet offer on Today, a tapped
 // reminder, and the privacy page. Real store, real plan; only iOS itself is pretend.
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
 
@@ -291,6 +293,9 @@ describe('the quiet offer on Today', () => {
     await untouched(14);
     await render(<Today />); await rest();
     expect(offered()).toBe(true);
+    await untouched(365);
+    expect(screen.getByText('Finished')).toBeTruthy();
+    expect(offered()).toBe(false);
   });
   test('not while days are still to come: that notice stands there', async () => {
     await untouched(1);
@@ -340,6 +345,12 @@ describe('a tapped reminder', () => {
     await view.unmount();
     expect(mockPhone.tap).toBeNull();
   });
+});
+
+test('the root layout starts the reminders and listens for a tapped one', () => {
+  const layout = readFileSync(join(__dirname, '../../app/_layout.tsx'), 'utf8');
+  expect(layout).toMatch(/^ {2}useReminderTap\(\);$/m);
+  expect(layout).toMatch(/useEffect\(\(\) => \{[^}]*startReminders\(\);\s*\}, \[\]\)/);
 });
 
 test('the privacy page says exactly what the reminder does', async () => {

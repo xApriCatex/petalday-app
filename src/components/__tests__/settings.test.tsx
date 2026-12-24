@@ -9,7 +9,7 @@ jest.mock('expo-router', () => ({ router: {} }));
 jest.mock('../../lib/pro', () => ({ usePro: () => ({ pro: false }) }));
 jest.mock('../../lib/share', () => ({ pickText: jest.fn(), shareText: jest.fn() }));
 jest.mock('../../lib/store', () => ({ getData: jest.fn(), yearUnreadable: () => false, leftOut: () => 2 }));
-jest.mock('../reminder', () => ({ Reminder: () => null })); // tested in reminder.test.tsx
+jest.mock('../reminder', () => { const { Text } = jest.requireActual('react-native'); return { Reminder: () => <Text>the reminder</Text> }; }); // tested in reminder.test.tsx
 jest.mock('../confirm', () => ({ confirm: jest.fn(), notify: jest.fn() }));
 
 beforeEach(() => {
@@ -32,6 +32,12 @@ test('43hk: stop waiting, try again and ignore the first file', async () => {
   expect(notify).not.toHaveBeenCalled();
   expect(screen.getByText(/Stop waiting/)).toBeTruthy();
 }, 20000);
+
+test('the reminder comes first on the page, above Backup', async () => {
+  const page = JSON.stringify((await render(<Settings />)).toJSON());
+  expect(page.indexOf('the reminder')).toBeGreaterThan(-1);
+  expect(page.indexOf('the reminder')).toBeLessThan(page.indexOf('"Backup"'));
+});
 
 test('43hs: a damaged empty year cannot be saved even if the person would agree', async () => {
   jest.mocked(confirm).mockResolvedValue(true);
