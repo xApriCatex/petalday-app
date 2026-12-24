@@ -140,6 +140,17 @@ arrange_reminder() {
   echo "A piece of Floral Wreath is waiting, and the reminder is set for $((AT / 60)):$(printf %02d $((AT % 60))); it is $(date +%H:%M:%S)"
 }
 
+# Which processes the app ran in during flow 07. If iOS closed it in the wait, the tap starts it afresh, and that opens on Today by
+# itself: the reminder is proven, the move from Settings to Today is not, and the run says so.
+note_processes() { while :; do pgrep -f "\.app/$NAME\$"; sleep 1; done >"$OUT/07-processes.txt" 2>/dev/null; }
+moved_or_restarted() {
+  case "$(sort -u "$OUT/07-processes.txt" 2>/dev/null | grep -c .)" in
+    1) echo "The app ran on in one process: the tapped reminder led it from Settings to Today" ;;
+    0) echo "::warning::Flow 07 could not see the app's process: the move from Settings to Today is NOT proven by this run" ;;
+    *) echo "::warning::iOS restarted the app during flow 07: the reminder came, but the move from Settings to Today is NOT proven by this run" ;;
+  esac
+}
+
 # Maestro's helper on the phone never answering at all (its log ends still polling "XCUITest driver status check",
 # no step ever ran) is the Mac's fault too (run 46149869567). Only the log's last lines count: every passing run
 # also polls a few times while the helper starts.
@@ -243,11 +254,13 @@ for F in $FLOWS; do
   case "$F" in 01-*) if [ -z "$OLD_APP" ]; then photograph_glimpse & CAMERA=$!; fi ;; esac  # an upgrade run judges the update, not that look
   for TRY in 1 2; do
     close_app || { FAILED=1; CODE=1; break; }
-    case "$F" in 07-*) arrange_reminder || { FAILED=1; CODE=1; break; } ;; esac
+    NOTES=""
+    case "$F" in 07-*) arrange_reminder || { FAILED=1; CODE=1; break; }; note_processes & NOTES=$! ;; esac
     maestro --device "$UDID" test "$FLOW" \
       --test-output-dir="$OUT/$F" --debug-output="$OUT/$F/debug" --flatten-debug-output \
       --format=JUNIT --output="$OUT/$F.xml" 2>&1 | tee "$OUT/$F.console"
     CODE=${PIPESTATUS[0]}  # the console is kept: a driver that never starts leaves its words only there
+    [ -z "$NOTES" ] || { kill "$NOTES"; wait "$NOTES"; } 2>/dev/null
     [ $CODE -ne 0 ] || break
     stood
     # Whose fault: retry_rule.py says "again" (this flow once more), "rerun" (the whole run, from a wiped phone) or "fail".
@@ -306,6 +319,7 @@ for F in $FLOWS; do
       # The second piece ever is the rating's moment, in an ordinary run and after an update alike.
       check_rows "notes one rating request" "1|1;" "$RATED" || FAILED=1 ;;
     07-*)
+      moved_or_restarted
       check_rows "still has the reminder on, at the time it came" "1|{\"on\":true,\"at\":$AT};" "$REMIND" || FAILED=1
       check_rows "has the same two pieces after the reminder" "roses:0;trellis:0;" "select id from item where kind = 'piece' order by id" || FAILED=1 ;;
   esac

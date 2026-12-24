@@ -244,7 +244,9 @@ test('a reminder tapped while a piece is being coloured leaves it alone; once it
   await land(); await rubAll();
   expect(staying()).toBe(false);
   await view.unmount();
+  setSetting('active', 'wreath'); // another picture, whose first piece waits
   const again = await openPiece();
+  expect(staying()).toBe(true);
   await again.unmount(); // gone back without colouring
   expect(staying()).toBe(false);
 });
