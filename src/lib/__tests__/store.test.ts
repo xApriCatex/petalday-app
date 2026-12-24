@@ -200,6 +200,36 @@ test('a backup leaves the note about ratings out, and a restore never starts the
   expect(newPhone.getData().settings.rateAsked).toBe(1);
 });
 
+test('the reminder belongs to this phone: a backup leaves it out, and a restore never changes, brings or removes it', () => {
+  const { makeBackup, readBackup } = require('../backup') as typeof import('../backup');
+  const { s } = fresh();
+  s.colourPiece('trellis', 0, DAY);
+  s.setSetting('remind', { on: true, at: 485 });
+  const text = makeBackup(s.getData());
+  expect(text).not.toContain('remind');
+  s.replaceYear(readBackup(text).next);
+  expect(fresh().s.getData().settings.remind).toEqual({ on: true, at: 485 });
+  // A file that holds one all the same (made by hand, or by a version to come) changes nothing here.
+  const year = { started: { roses: DAY }, pieces: { 'roses:3': DAY }, settings: { active: 'roses' as const, onboarded: true, remind: { on: false, at: 5 } } };
+  s.replaceYear(year);
+  expect(s.getData().settings).toMatchObject({ active: 'roses', remind: { on: true, at: 485 } });
+  mem = {};
+  const newPhone = fresh().s;
+  newPhone.replaceYear(year);
+  expect(saved().settings).not.toHaveProperty('remind'); // never touched here, so off
+});
+
+test('a damaged reminder is left aside as every other damaged setting, and the year is whole', () => {
+  for (const remind of [{ on: 'yes', at: 5 }, { on: true }, { on: true, at: 1440 }, { on: true, at: -1 }, { on: true, at: 7.5 }, 1140, null]) {
+    mem[KEY] = JSON.stringify({ started: { trellis: DAY }, pieces: { 'trellis:0': DAY }, settings: { active: 'trellis', onboarded: true, remind } });
+    const { s } = fresh();
+    expect(s.getData().settings).not.toHaveProperty('remind');
+    expect(s.getData().pieces).toEqual({ 'trellis:0': DAY });
+  }
+  mem[KEY] = JSON.stringify({ started: {}, pieces: {}, settings: { active: 'trellis', onboarded: true, remind: { on: true, at: 1439 } } });
+  expect(fresh().s.getData().settings.remind).toEqual({ on: true, at: 1439 });
+});
+
 test('all is well only with a year that was read whole and has no days still to come', () => {
   const { s } = fresh();
   s.colourPiece('trellis', 0, DAY);

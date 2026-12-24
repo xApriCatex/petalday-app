@@ -248,7 +248,7 @@ describe('the one line of truth', () => {
   });
   test('a year that could not be read: said so, and the switch cannot be moved', async () => {
     mockPhone.may = 'yes'; await seed(1, 1, ON);
-    jest.mocked(useNotices).mockReturnValue({ readFailed: true, skipped: 0 } as ReturnType<typeof useNotices>);
+    jest.mocked(useNotices).mockReturnValue({ readFailed: true, flash: null, problem: 0 });
     await render(<Reminder />); await rest();
     expect(lines()).toEqual(["Petalday couldn't open your year, so it can't show your reminder. Nothing about it was changed."]);
     expect(screen.getByTestId('remind-switch').props.disabled).toBe(true);
@@ -259,11 +259,10 @@ describe('the one line of truth', () => {
 describe('the quiet offer on Today', () => {
   const offered = () => screen.queryByLabelText('Set a daily reminder') !== null;
   /** As on a phone that never touched the setting. */
+  const untouch = () => act(async () => { delete getData().settings.remind; setSetting('onboarded', true); });
   const untouched = async (n: number, late = 0) => {
     await seed(n, late);
-    const d = JSON.parse(disk.mem['petalday.v1']); delete d.settings.remind;
-    disk.mem['petalday.v1'] = JSON.stringify(d);
-    await act(async () => { delete getData().settings.remind; });
+    await untouch();
   };
   test('there once the day is done; it opens Settings, turns nothing on, asks nothing, and never comes back', async () => {
     await untouched(1);
@@ -297,7 +296,7 @@ describe('the quiet offer on Today', () => {
     await untouched(1);
     const d = getData();
     await act(async () => { replaceYear({ ...d, started: { trellis: addDays(T, 40) }, pieces: { 'trellis:0': addDays(T, 40) } }); });
-    await act(async () => { delete getData().settings.remind; });
+    await untouch();
     await render(<Today />); await rest();
     expect(screen.getByLabelText('Move them back')).toBeTruthy();
     expect(offered()).toBe(false);
