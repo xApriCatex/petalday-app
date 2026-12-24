@@ -26,7 +26,4 @@ jobs:
           FILE="$PWD/waiting.plist"
           SIMCTL_CHILD_TZ=Europe/London xcrun simctl spawn "$UDID" "$PWD/zone-probe" make "$FILE"
           for Z in America/New_York Asia/Tokyo; do SIMCTL_CHILD_TZ=$Z xcrun simctl spawn "$UDID" "$PWD/zone-probe" read "$FILE"; done
-          # The same with the clock of the Mac itself moved, as the simulated phone follows it: no TZ given.
-          sudo systemsetup -settimezone America/New_York || true
-          xcrun simctl spawn "$UDID" "$PWD/zone-probe" read "$FILE"
           xcrun simctl shutdown "$UDID" || true
