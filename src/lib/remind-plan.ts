@@ -24,9 +24,14 @@ export function planOf(d: Data, pro: boolean, now: Date): Reminder[] {
   const { remind, active } = d.settings;
   if (!remind?.on) return [];
   const first = today(now), at = remind.at, out: Reminder[] = [];
+  let waits = false; // a piece that waits on one day still waits on the next, so the year is read only until the first such day
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const day = addDays(first, i);
-    if (momentOf({ day, at }) <= now.getTime() || blockedBy(active, day, d, pro)) continue;
+    if (momentOf({ day, at }) <= now.getTime()) continue;
+    const why = waits ? null : blockedBy(active, day, d, pro);
+    if (why === 'finished' || why === 'pro') return []; // no day to come changes that
+    if (why) continue;
+    waits = true;
     // The name holds all that can change, so one that is already set right is recognised and left alone.
     out.push({ id: `piece-${day}-${at}-${active}`, day, at, title: say("Today's piece is ready"),
       body: say(`One small piece of ${PICTURES[active].name}, whenever you have a minute.`) });
