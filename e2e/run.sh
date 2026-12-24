@@ -167,7 +167,7 @@ photograph_glimpse() {
   mkdir -p "$DIR"
   while :; do
     if [ -z "$FILE" ]; then FILE="$(db)"; [ -n "$FILE" ] || { sleep 1; continue; }; fi
-    if ! cmp -s "$FILE" "$DIR/last.db"; then
+    if [ -f "$FILE-wal" ] || ! cmp -s "$FILE" "$DIR/last.db"; then
       cp "$FILE" "$DIR/last.db" 2>/dev/null; rm -f "$DIR"/copy.db*
       for X in "" -wal; do [ -f "$FILE$X" ] && cp "$FILE$X" "$DIR/copy.db$X" 2>/dev/null; done
       [ "$(sqlite3 "$DIR/copy.db" "select count(*) from item where kind = 'piece'" 2>/dev/null)" = 1 ] && break
