@@ -75,6 +75,22 @@ describe('the daily reminder', () => {
     expect(run).toMatch(/note_processes & NOTES=\$!/);
     expect(after('07')).toContain('moved_or_restarted');
   });
+  test('the journey: the clock is moved under the waiting reminder, the journey itself is proven, and the clock is put back', () => {
+    const f = '08-after-a-journey.yaml';
+    const picture = /takeScreenshot: (16-before-the-journey)$/m.exec(read(f))![1];
+    expect(run).toContain(`-name '${picture}.png'`); // what run.sh waits for before it moves the clock
+    expect(at(f, /^- pressKey: Home$/)).toBeGreaterThan(at(f, /takeScreenshot: 16/));
+    const came = steps(f).findIndex(s => /Today\.s piece is ready/.test(s) && /^- extendedWaitUntil:\n +visible/.test(s) && !/optional/.test(s));
+    expect(came).toBeGreaterThan(at(f, /^- pressKey: Home$/));
+    expect(at(f, /^- extendedWaitUntil:\n +visible: "Next: tomorrow at \.\*"\n +timeout: \d+$/)).toBeGreaterThan(came);
+    expect(after('08')).toMatch(/never travelled"; FAILED=1/);
+    expect(run).toMatch(/\[ -z "\$TRAVELS" \] \|\| \{.*home_again \|\| FAILED=1; \}/);
+    expect(run).toMatch(/\[ "\$\{RUNNER_ENVIRONMENT:-\}" = github-hosted \] \|\| \{ echo ".*"; return 0; \}/); // nobody's own Mac
+    // The reminder comes 12 minutes ahead by the new clock, an hour later by the old one: the flow gives up in between.
+    expect(run).toContain('LEAD=12 TZ=$EAST arrange_reminder');
+    const wait = Number(/ready\.\*"\n +timeout: (\d+)\n +optional/.exec(read(f))![1]);
+    expect(wait).toBeGreaterThan(12 * 60_000); expect(wait).toBeLessThan(45 * 60_000);
+  });
   test('left out near midnight, it is reported as not run, never as passed', () => {
     expect(run).toMatch(/too_late_today; then\n\s+NOT_RUN="\$F"\n\s+echo "NOT RUN: /);
     expect(run).toContain('echo "ROBOT RUN PASSED${NOT_RUN:+, without $NOT_RUN (not run, see above)}"');

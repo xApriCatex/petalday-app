@@ -98,6 +98,37 @@ test('shown notices are cleared, and a tap is heard until no longer wanted', asy
   expect(go).toHaveBeenCalledTimes(1);
 });
 
+describe('plugins/reminders-travel.js: a reminder keeps its time of day in another time zone', () => {
+  const root = join(__dirname, '../../..');
+  type Mod = (c: object) => Promise<object>;
+  const plugin = jest.requireActual(join(root, 'plugins/reminders-travel.js')) as ((c: object) => { mods: { ios: { dangerous: Mod } } }) & { follow: (s: string) => string; FILE: string };
+  const real = () => readFileSync(join(root, 'node_modules/expo-notifications', plugin.FILE), 'utf8');
+  const LINES = /calendar = Calendar\.init\(identifier: \.iso8601\)\n {4}dateComponents\.calendar\?\.timeZone = TimeZone\.autoupdatingCurrent /g;
+  test('the installed package takes the change, once, and a second time changes nothing', () => {
+    const once = plugin.follow(real());
+    expect(once.match(LINES)).toHaveLength(1);
+    expect(plugin.follow(once)).toBe(once);
+    expect(plugin.follow(real().replace(/\n/g, '\r\n'))).toBe(once);
+  });
+  test('a package that sets the calendar another way stops the build', () => {
+    expect(() => plugin.follow('dateComponents.calendar = Calendar.current\n')).toThrow(/has changed/);
+  });
+  test('prebuild writes it into the package, which is built from that source', async () => {
+    const app = mkdtempSync(join(tmpdir(), 'petalday-'));
+    try {
+      const pkg = join(app, 'node_modules/expo-notifications'), file = join(pkg, plugin.FILE);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(join(pkg, 'package.json'), '{"name":"expo-notifications","version":"0.0.0"}');
+      writeFileSync(file, 'x\n    dateComponents.calendar = Calendar.init(identifier: .iso8601)\ny\n');
+      await plugin({ name: 'x', slug: 'x' }).mods.ios.dangerous({ modRequest: { projectRoot: app, nextMod: (c: object) => c } });
+      expect(readFileSync(file, 'utf8').match(LINES)).toHaveLength(1);
+    } finally { rmSync(app, { recursive: true, force: true }); }
+    expect(JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')).expo.plugins).toContain('./plugins/reminders-travel');
+    // Expo otherwise links the package ready-made, and the change would be in no app.
+    expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).expo.autolinking.ios.buildFromSource).toContain('expo-notifications');
+  });
+});
+
 describe('no push, anywhere', () => {
   const root = join(__dirname, '../../..');
   test('the app never asks for a push token, a topic or a background task, and reaches the package in one file only', () => {

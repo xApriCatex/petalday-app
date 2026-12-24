@@ -88,7 +88,7 @@ jobs:
   upgrade:
     needs: [old-app, new-app]
     runs-on: xcode-27
-    timeout-minutes: 180  # 8 flows measured about 21 min; the 11 of now, one with a 9-minute wait, are about 40, and there may be three tries
+    timeout-minutes: 180  # 8 flows measured about 21 min; the 12 of now, two with a wait of about 10 minutes, are about 60, and there may be three tries
     steps:
       - uses: actions/checkout@v4
       - name: The built store version
