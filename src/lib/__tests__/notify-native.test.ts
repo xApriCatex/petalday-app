@@ -1,6 +1,7 @@
 // The phone's own side of the reminder: what is really asked of iOS, through the package's real code down to its native calls.
-import { readdirSync, readFileSync, statSync } from 'fs';
-import { join } from 'path';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { dirname, join } from 'path';
 
 import { askMay, cancel, clearShown, may, onTap, pending, set } from '../notify.native';
 
