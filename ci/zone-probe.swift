@@ -25,11 +25,13 @@ if mode == "watch" {
   exit(0)
 }
 
-func date(_ calendar: Bool, _ fixed: Bool) -> DateComponents {
+func date(_ calendar: Bool, _ fixed: Bool, follows: TimeZone? = nil, year: Bool = true) -> DateComponents {
   var c = DateComponents()
   if calendar { c.calendar = Calendar(identifier: .iso8601) }
+  if let follows { c.calendar?.timeZone = follows }
   if fixed { c.timeZone = zone }
-  c.year = 2027; c.month = 2; c.day = 3; c.hour = 19; c.minute = 0
+  if year { c.year = 2027 }
+  c.month = 2; c.day = 3; c.hour = 19; c.minute = 0
   return c
 }
 
@@ -39,6 +41,9 @@ do {
       "1 as the package makes it (calendar, no zone)": .init(dateMatching: date(true, false), repeats: false),
       "2 without a calendar": .init(dateMatching: date(false, false), repeats: false),
       "3 with the zone written down (must stay at the old moment)": .init(dateMatching: date(true, true), repeats: false),
+      "4 its calendar told to follow the phone (autoupdatingCurrent)": .init(dateMatching: date(true, false, follows: .autoupdatingCurrent), repeats: false),
+      "5 the same by the older name (NSTimeZone.local)": .init(dateMatching: date(true, false, follows: NSTimeZone.local), repeats: false),
+      "6 without a calendar and without a year": .init(dateMatching: date(false, false, year: false), repeats: false),
     ]
     try NSKeyedArchiver.archivedData(withRootObject: all as NSDictionary, requiringSecureCoding: true).write(to: file)
   }
