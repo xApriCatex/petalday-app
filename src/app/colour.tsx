@@ -12,6 +12,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { ratingMoment } from '@/components/ask-rating';
 import { attempt } from '@/components/attempt';
 import { pathsOf, Ring, Scene, useLayers } from '@/components/painting';
+import { stay } from '@/components/stay';
 import { useStill } from '@/components/still';
 import { Body, Button, Muted } from '@/components/ui';
 import { currentDay, recheckDay, useToday } from '@/lib/clock';
