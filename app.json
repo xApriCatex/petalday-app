@@ -2,7 +2,7 @@
   "expo": {
     "name": "Petalday",
     "slug": "petalday",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "petalday",
@@ -28,6 +28,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "./plugins/no-push",
       "expo-router",
       [
         "expo-splash-screen",
@@ -43,7 +44,9 @@
       "expo-iap",
       "expo-secure-store",
       "expo-status-bar",
-      "@react-native-community/datetimepicker"
+      ["expo-notifications", { "enableRemoteNotifications": false }],
+      "@react-native-community/datetimepicker",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true,
