@@ -165,9 +165,9 @@ close_app() {
 photograph_glimpse() {
   local DIR="$OUT/glimpse" PID
   mkdir -p "$DIR"
-  set -m  # only then does the recorder hear the INT that ends a film properly: a background job ignores it otherwise
-  xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$DIR/film.mp4" >"$DIR/film.txt" 2>&1 & PID=$!
-  set +m
+  # Only an INT ends a film properly, and whatever is started from a background job ignores that: python3 undoes this first.
+  python3 -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' \
+    xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$DIR/film.mp4" >"$DIR/film.txt" 2>&1 & PID=$!
   until [ -f "$DIR/stop" ] || ! kill -0 "$PID" 2>/dev/null; do sleep 0.5; done
   kill -INT "$PID" 2>/dev/null
   for _ in $(seq 1 120); do kill -0 "$PID" 2>/dev/null || return 0; sleep 0.5; done
