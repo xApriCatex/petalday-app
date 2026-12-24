@@ -1,0 +1,37 @@
+// What iOS does with a waiting notice when the phone is in another time zone by the time it is due. The notice is made as the
+// notifications package makes it (a calendar in the date, no time zone), stored, and read back by a second run of this program
+// that is in another zone, the way iOS's own list outlives the app. Run by .github/workflows/zone-probe.yml.
+//   zone-probe make <file> | zone-probe read <file>
+import Foundation
+import UserNotifications
+
+let mode = CommandLine.arguments[1], file = URL(fileURLWithPath: CommandLine.arguments[2])
+let zone = TimeZone.current
+let show = ISO8601DateFormatter()
+show.timeZone = zone
+
+func date(_ calendar: Bool, _ fixed: Bool) -> DateComponents {
+  var c = DateComponents()
+  if calendar { c.calendar = Calendar(identifier: .iso8601) }
+  if fixed { c.timeZone = zone }
+  c.year = 2027; c.month = 2; c.day = 3; c.hour = 19; c.minute = 0
+  return c
+}
+
+do {
+  if mode == "make" {
+    let all: [String: UNCalendarNotificationTrigger] = [
+      "1 as the package makes it (calendar, no zone)": .init(dateMatching: date(true, false), repeats: false),
+      "2 without a calendar": .init(dateMatching: date(false, false), repeats: false),
+      "3 with the zone written down (must stay at the old moment)": .init(dateMatching: date(true, true), repeats: false),
+    ]
+    try NSKeyedArchiver.archivedData(withRootObject: all as NSDictionary, requiringSecureCoding: true).write(to: file)
+  }
+  let kinds: [AnyClass] = [NSDictionary.self, NSString.self, UNCalendarNotificationTrigger.self]
+  let all = try NSKeyedUnarchiver.unarchivedObject(ofClasses: kinds, from: Data(contentsOf: file)) as! [String: UNCalendarNotificationTrigger]
+  print("\(mode) in \(zone.identifier)")
+  for (name, t) in all.sorted(by: { $0.key < $1.key }) {
+    let c = t.dateComponents
+    print("  \(name): due \(t.nextTriggerDate().map(show.string(from:)) ?? "never"); its calendar's zone: \(c.calendar?.timeZone.identifier ?? "-"), its own zone: \(c.timeZone?.identifier ?? "-")")
+  }
+} catch { print("FAILED: \(error)"); exit(1) }

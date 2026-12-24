@@ -1,0 +1,32 @@
+# One question about iOS itself, asked of its own code without the app: does a waiting reminder keep its time of day when the
+# phone is taken to another time zone? Prints, for each way of making one, when it is due before and after the journey.
+# By itself:  gh workflow run zone-probe.yml      (nothing else runs it)
+name: Reminder and time zones
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: London, then New York, then Tokyo
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          print([x["udid"] for r in sorted(d) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")][-1])')
+          xcrun -sdk iphonesimulator swiftc -target "$(uname -m)-apple-ios17.0-simulator" ci/zone-probe.swift -o zone-probe
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b | tail -1
+          FILE="$PWD/waiting.plist"
+          SIMCTL_CHILD_TZ=Europe/London xcrun simctl spawn "$UDID" "$PWD/zone-probe" make "$FILE"
+          for Z in America/New_York Asia/Tokyo; do SIMCTL_CHILD_TZ=$Z xcrun simctl spawn "$UDID" "$PWD/zone-probe" read "$FILE"; done
+          # The same with the clock of the Mac itself moved, as the simulated phone follows it: no TZ given.
+          sudo systemsetup -settimezone America/New_York || true
+          xcrun simctl spawn "$UDID" "$PWD/zone-probe" read "$FILE"
+          xcrun simctl shutdown "$UDID" || true
