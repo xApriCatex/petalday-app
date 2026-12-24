@@ -11,6 +11,7 @@ import Welcome from '../../app/welcome';
 import { addDays, longDate, today } from '../../lib/dates';
 import { dropRating, SETTLE_MS } from '../../lib/rate';
 import { getData, replaceYear, setSetting } from '../../lib/store';
+import { notify } from '../confirm';
 import { useBigText } from '../ui';
 
 type Anim = { to: number; done: (() => void)[] };
@@ -86,12 +87,12 @@ const openPiece = async () => {
   await pass(10);
   return view;
 };
-/** Today comes to the front; gives back what leaving it does. */
+/** Today comes to the front; gives back how to leave it. */
 const openToday = async () => {
-  await render(<Today />);
+  const view = await render(<Today />);
   let leave: void | (() => void);
   await act(async () => { leave = mockFocus[0](); });
-  return () => { if (leave) leave(); };
+  return async () => { if (leave) leave(); await view.unmount(); };
 };
 /** The finger goes down at one place, across to another and is lifted. */
 const drag = (from: [number, number], to: [number, number]) => act(async () => {
@@ -276,7 +277,7 @@ describe('the rating is asked for at that moment only (41r, 43fx)', () => {
   });
   test('gone on to Settings, sharing or the picture up close, it is dropped for good', async () => {
     const view = await colourOne(); await view.unmount();
-    const leave = await openToday(); await pass(500); leave(); await pass(SETTLE_MS);
+    const leave = await openToday(); await pass(500); await leave(); await pass(SETTLE_MS);
     await openToday(); await pass(SETTLE_MS);
     expect(request).not.toHaveBeenCalled();
     expect(getData().settings.rateAsked).toBe(0);
@@ -307,10 +308,30 @@ describe('the rating is asked for at that moment only (41r, 43fx)', () => {
     await colourOne(); await land(); await pass(SETTLE_MS);
     expect(request).toHaveBeenCalledTimes(1);
   });
+  test('a message on the screen, or a year that needs attention, ends the moment', async () => {
+    const view = await colourOne(); await land(); await pass(500);
+    notify('A message', 'about anything'); await pass(SETTLE_MS);
+    expect(request).not.toHaveBeenCalled();
+    await view.unmount();
+    // The picture on the screen has days still to come, so Today is offering to move them back.
+    empty(); await colourOne(); await land(); await pass(500);
+    const d = getData();
+    await act(async () => { replaceYear({ ...d, started: { ...d.started, roses: '2028-01-01' }, pieces: { ...d.pieces, 'roses:0': '2028-01-01' }, settings: { ...d.settings, active: 'roses' } }); });
+    await pass(SETTLE_MS);
+    expect(request).not.toHaveBeenCalled();
+  });
+  test('sent on to Pro for the next piece, it is dropped', async () => {
+    seed(13, 2); setSetting('rateAsked', 0);
+    const view = await colourOne(); await land();
+    await tap('Colour another');
+    expect(mockNav).toEqual(['replace /pro']);
+    await view.unmount(); await openToday(); await pass(SETTLE_MS);
+    expect(request).not.toHaveBeenCalled();
+  });
   test('an update from the live version asks nothing on opening, and one asked before stays unasked at the next piece', async () => {
     for (const n of [1, 2, 3, 40]) {
       disk.mem = {}; seed(n, 1);
-      const leave = await openToday(); await pass(SETTLE_MS); leave();
+      const leave = await openToday(); await pass(SETTLE_MS); await leave();
     }
     expect(request).not.toHaveBeenCalled();
     seed(3, 1); await colourOne(); await land(); await pass(SETTLE_MS);
