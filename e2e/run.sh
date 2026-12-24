@@ -117,6 +117,9 @@ check_rows() {
   return 1
 }
 
+# How many rating requests the app says it has used up; no row before the first piece coloured on 1.1.0.
+RATED="select count(*), max(json) from item where kind = 'setting' and id = 'rateAsked'"
+
 # Maestro's helper on the phone never answering at all (its log ends still polling "XCUITest driver status check",
 # no step ever ran) is the Mac's fault too (run 46149869567). Only the log's last lines count: every passing run
 # also polls a few times while the helper starts.
@@ -188,6 +191,10 @@ for F in $FLOWS; do
   fi
   FLOW="$HERE/flows/$F.yaml"
   echo "==== $F ===="
+  # Upgrade run: until the new build is installed, the old version is walked by its own flow where its screens differ.
+  if [ -n "$OLD_APP" ] && [ "$UPDATED" = 0 ] && [ -f "$HERE/upgrade/$F.yaml" ]; then
+    FLOW="$HERE/upgrade/$F.yaml"; echo "On the old version: upgrade/$F.yaml"
+  fi
   if [ ! -f "$FLOW" ]; then echo "FAILED: flow $F.yaml is missing"; FAILED=1; continue; fi
   VERDICT=fail
   for TRY in 1 2; do
@@ -228,9 +235,13 @@ for F in $FLOWS; do
   # What the app really stored after each flow: the screen saying it is not proof that it was saved.
   case "$F" in
     01-*)
-      check_rows "holds the first piece of Trellis and its start day" "trellis|1|1;" "select (select id from item where kind = 'picture'), (select count(*) from item where kind = 'piece'), (select count(*) from item where kind = 'piece' and id = 'trellis:0')" || { FAILED=1; break; } ;;
+      check_rows "holds the first piece of Trellis and its start day" "trellis|1|1;" "select (select id from item where kind = 'picture'), (select count(*) from item where kind = 'piece'), (select count(*) from item where kind = 'piece' and id = 'trellis:0')" || { FAILED=1; break; }
+      # The first piece is the rating's moment; the old version of an upgrade run knows nothing of that note.
+      if [ -z "$OLD_APP" ]; then check_rows "notes one rating request" "1|1;" "$RATED" || FAILED=1; fi ;;
     02-*)
-      check_rows "still holds that one piece, with its date" "trellis:0|\"$DAY0\"|\"$DAY0\";" "select id, json, (select json from item where kind = 'picture' and id = 'trellis') from item where kind = 'piece'" || FAILED=1 ;;
+      check_rows "still holds that one piece, with its date" "trellis:0|\"$DAY0\"|\"$DAY0\";" "select id, json, (select json from item where kind = 'picture' and id = 'trellis') from item where kind = 'piece'" || FAILED=1
+      # Opening the app never asks for a rating, just after an update least of all.
+      if [ -n "$OLD_APP" ]; then check_rows "notes no rating request after the update" "0|;" "$RATED" || FAILED=1; fi ;;
     03*|05-*)
       check_rows "unchanged after looking round" "1|1;" "select (select count(*) from item where kind = 'piece'), (select count(*) from item where kind = 'picture')" || FAILED=1 ;;
     04-*)
@@ -238,7 +249,8 @@ for F in $FLOWS; do
       python3 "$HERE/check_poster.py" "$(container)" || FAILED=1 ;;
     06-*)
       check_rows "holds a first piece of each of two pictures" "roses:0;trellis:0;" "select id from item where kind = 'piece' order by id" || FAILED=1
-      check_rows "has Rose Wreaths as the chosen picture" "\"roses\";" "select json from item where kind = 'setting' and id = 'active'" || FAILED=1 ;;
+      check_rows "has Rose Wreaths as the chosen picture" "\"roses\";" "select json from item where kind = 'setting' and id = 'active'" || FAILED=1
+      check_rows "notes one rating request" "1|1;" "$RATED" || FAILED=1 ;;
   esac
 done
 

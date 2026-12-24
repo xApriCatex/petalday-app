@@ -1,4 +1,4 @@
-# Another picture is chosen and its first piece filled in with the button; run.sh then checks both pictures' pieces.
+# Another picture is chosen, which opens its first piece at once; filled in with the button; run.sh then checks both pictures' pieces.
 appId: app.petalday
 name: Start another picture
 ---
@@ -20,21 +20,34 @@ name: Start another picture
 - waitForAnimationToEnd
 - tapOn: "Colou?r Rose Wreaths"
 - extendedWaitUntil:
-    visible: "Your first piece"
-    timeout: 15000
-- scrollUntilVisible:
-    element: "Colou?r the first piece"
-    direction: DOWN
-    timeout: 15000
-- waitForAnimationToEnd
-- tapOn: "Colou?r the first piece"
-- extendedWaitUntil:
     visible: "Rub the shape.*"
-    timeout: 15000
+    timeout: 20000
 - waitForAnimationToEnd
-- tapOn: "Fill it in"
+- tapOn:
+    text: "Fill it in"
+    waitToSettleTimeoutMs: 300
+    retryTapIfNoChange: false
+# The finished picture shows for about five seconds: photographed when the robot is quick enough, never required.
+- runFlow:
+    when:
+      visible: "One piece a day, and by .*"
+    commands:
+      - takeScreenshot: 12a-glimpse
 - extendedWaitUntil:
-    visible: "Piece 1 of 365.*"
-    timeout: 15000
+    visible: "Piece 1 of 365. Tomorrow's piece is outlined."
+    timeout: 30000
+# In the upgrade run this is the first piece coloured on the new version, so the rating's moment.
+# iOS decides itself whether Apple's rating prompt shows, so it is closed if it came and never required; run.sh checks that
+# the app noted exactly one request.
+- extendedWaitUntil:
+    visible: "Not Now"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - takeScreenshot: 12b-rating
+      - tapOn: "Not Now"
 - waitForAnimationToEnd
 - takeScreenshot: 12-second-picture

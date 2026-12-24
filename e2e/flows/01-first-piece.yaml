@@ -1,5 +1,6 @@
-# First launch from nothing: the welcome, then the first piece rubbed in with a finger until it completes itself.
-# run.sh then checks the app's own database holds that piece and the picture's start day.
+# First launch from nothing: the welcome, one tap to the first piece, rubbed in with a finger until it completes itself, then
+# the rating prompt's moment. run.sh then checks the app's own database: that piece, the picture's start day, one request.
+# The upgrade run starts with upgrade/01-first-piece.yaml instead; it must take every picture this flow takes at its top level.
 appId: app.petalday
 name: First run colours the first piece
 ---
@@ -10,28 +11,20 @@ name: First run colours the first piece
     timeout: 120000
 - waitForAnimationToEnd
 - takeScreenshot: 01-welcome
-- scrollUntilVisible:
-    element: "Start with Trellis"
-    direction: DOWN
-    timeout: 15000
-- waitForAnimationToEnd
 - tapOn: "Start with Trellis"
 - extendedWaitUntil:
-    visible: "Your first piece"
-    timeout: 15000
-- waitForAnimationToEnd
-- takeScreenshot: 02-first-day
-- scrollUntilVisible:
-    element: "Colou?r the first piece"
-    direction: DOWN
-    timeout: 15000
-- waitForAnimationToEnd
-- tapOn: "Colou?r the first piece"
-- extendedWaitUntil:
-    visible: "Fill it in"
-    timeout: 15000
+    visible: "Rub the shape.*"
+    timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 03-colour-ready
+# Beside the shape: the words say where to rub.
+- swipe:
+    start: 10%,18%
+    end: 16%,18%
+    duration: 300
+- extendedWaitUntil:
+    visible: "Rub inside the outlined shape."
+    timeout: 10000
 - swipe:
     start: 12%,30%
     end: 88%,30%
@@ -73,8 +66,20 @@ name: First run colours the first piece
     end: 88%,66%
     duration: 500
 - extendedWaitUntil:
-    visible: "Piece 1 of 365.*"
+    visible: "Piece 1 of 365. Tomorrow's piece is outlined."
+    timeout: 30000
+# iOS decides itself whether Apple's rating prompt shows, so it is closed if it came and never required; run.sh checks that
+# the app noted exactly one request.
+- extendedWaitUntil:
+    visible: "Not Now"
     timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - takeScreenshot: 04a-rating
+      - tapOn: "Not Now"
 - waitForAnimationToEnd
 - takeScreenshot: 04-coloured
 - tapOn: "See the picture"
