@@ -1,5 +1,5 @@
 // The first five minutes: one tap to the first piece, words when the rubbing stops short, the glimpse of the finished
-// picture, tomorrow's piece outlined, and the rating asked for at that moment only. The drawing itself is pretend here.
+// picture, tomorrow's piece circled, and the rating asked for at that moment only. The drawing itself is pretend here.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as StoreReview from 'expo-store-review';
 import { AccessibilityInfo, Alert, AppState } from 'react-native';
@@ -35,8 +35,8 @@ jest.mock('../painting', () => {
   return {
     MOUNT: 10, mount: {}, pathsOf: () => ({}), Scene: () => null, Painting: () => null, poster: () => new Promise(() => {}),
     useLayers: (id: string) => ({ id, art: { w: 967, h: 1200 }, color: {}, ink: {} }),
-    Outline: (p: { i: number }) => { mockMarks.push(p.i); return null; },
-    Hung: (p: { mark?: number | null }) => <Text>{`outlined: ${p.mark ?? 'none'}`}</Text>,
+    Ring: (p: { i: number }) => { mockMarks.push(p.i); return null; },
+    Hung: (p: { mark?: number | null }) => <Text>{`circled: ${p.mark ?? 'none'}`}</Text>,
   };
 });
 jest.mock('@shopify/react-native-skia', () => {
@@ -181,7 +181,7 @@ describe('one tap to the first piece', () => {
       const all = JSON.stringify(view.toJSON());
       await view.unmount();
       expect(all).toContain('Colour the first piece');
-      return all.indexOf('Colour the first piece') < all.indexOf('outlined: ');
+      return all.indexOf('Colour the first piece') < all.indexOf('circled: ');
     };
     expect(await order(false)).toBe(false);
     expect(await order(true)).toBe(true);
@@ -207,7 +207,7 @@ describe('the reward', () => {
     expect(has(`One piece a day, and by ${FINISH} it looks like this.`)).toBe(true);
     expect(mockMarks).toEqual([]);
     await land();
-    expect(has("Piece 1 of 365. The next piece comes tomorrow: the outlined one.")).toBe(true);
+    expect(has("Piece 1 of 365. The next piece comes tomorrow: the circled one.")).toBe(true);
     expect(mockMarks.at(-1)).toBe(1);
   });
   test('the second piece goes back to the picture without it', async () => {
@@ -216,21 +216,21 @@ describe('the reward', () => {
     await tap('Fill it in');
     expect(has(/looks like this/)).toBe(false);
     await land();
-    expect(has("Piece 2 of 365. The next piece comes tomorrow: the outlined one.")).toBe(true);
+    expect(has("Piece 2 of 365. The next piece comes tomorrow: the circled one.")).toBe(true);
   });
-  test('Today says the same and outlines the same piece; with one waiting, or Pro needed, it outlines none', async () => {
+  test('Today says the same and circles the same piece; with one waiting, or Pro needed, it circles none', async () => {
     seed(1);
     const a = await render(<Today />);
-    expect(has("1 of 365 coloured. The next piece comes tomorrow: the outlined one.")).toBe(true);
-    expect(has('outlined: 1')).toBe(true);
+    expect(has("1 of 365 coloured. The next piece comes tomorrow: the circled one.")).toBe(true);
+    expect(has('circled: 1')).toBe(true);
     await a.unmount();
     seed(1, 1);
     const b = await render(<Today />);
-    expect(has('outlined: none')).toBe(true);
+    expect(has('circled: none')).toBe(true);
     await b.unmount();
     seed(14);
     await render(<Today />);
-    expect(has('outlined: none')).toBe(true);
+    expect(has('circled: none')).toBe(true);
     expect(has('14 of 365 coloured. The next piece comes tomorrow.')).toBe(true);
   });
 });
@@ -248,7 +248,7 @@ describe('43y: nothing moves by itself with VoiceOver or Reduce Motion on, or wh
     expect(mockSet).toEqual([1]); // it opens moved in, where the piece can be coloured
     await tap('Fill it in');
     expect(mockRuns).toEqual([]);
-    expect(has("Piece 1 of 365. The next piece comes tomorrow: the outlined one.")).toBe(true);
+    expect(has("Piece 1 of 365. The next piece comes tomorrow: the circled one.")).toBe(true);
   });
   test('filled in before the phone has answered, a late answer moves nothing', async () => {
     let answer!: (on: boolean) => void;

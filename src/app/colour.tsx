@@ -11,7 +11,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { ratingMoment } from '@/components/ask-rating';
 import { attempt } from '@/components/attempt';
-import { Outline, pathsOf, Scene, useLayers } from '@/components/painting';
+import { pathsOf, Ring, Scene, useLayers } from '@/components/painting';
 import { useStill } from '@/components/still';
 import { Body, Button, Muted } from '@/components/ui';
 import { currentDay, recheckDay, useToday } from '@/lib/clock';
@@ -23,7 +23,7 @@ import { dropRating, noteColoured } from '@/lib/rate';
 import { Rubbing } from '@/lib/rubbing';
 import { blockedBy, colourPiece, useData } from '@/lib/store';
 import { say } from '@/lib/words';
-import { finishDay, nextWords, OUTLINED, progressOf, suggested, tomorrowsPiece } from '@/lib/year';
+import { CIRCLED, finishDay, nextWords, progressOf, suggested, tomorrowsPiece } from '@/lib/year';
 import { S, themed } from '@/theme';
 
 const BRUSH = 24; // half the brush's width, in points
@@ -168,7 +168,7 @@ function OnePiece({ pic, i, done, waiting, next, tomorrow, finishes, needsPro, o
                   </Group>
                 ) : null}
                 {layers.color && after === 'glimpse' ? <Image image={layers.color} {...all} fit="fill" opacity={bloom} /> : null}
-                {after === 'rest' && tomorrow !== null ? <Outline id={pic} i={tomorrow} k={out.k} /> : null}
+                {after === 'rest' && tomorrow !== null ? <Ring id={pic} i={tomorrow} k={out.k} /> : null}
                 {finished && done.size >= PIECES && layers.color ? <Image image={layers.color} {...all} fit="fill" opacity={fill} /> : null}
               </Group>
             </Canvas>
@@ -180,7 +180,7 @@ function OnePiece({ pic, i, done, waiting, next, tomorrow, finishes, needsPro, o
           <>
             <Body style={st.mid}>{done.size >= PIECES ? 'That was the last piece. Your picture is finished.'
               : after === 'glimpse' && finishes ? `One piece a day, and by ${longDate(finishes)} it looks like this.`
-              : `Piece ${done.size} of ${PIECES}.${waiting ? '' : ` ${tomorrow === null ? next : OUTLINED}`}`}</Body>
+              : `Piece ${done.size} of ${PIECES}.${waiting ? '' : ` ${tomorrow === null ? next : CIRCLED}`}`}</Body>
             {waiting ? <Button label="Colour another" onPress={needsPro ? () => { dropRating(); router.replace('/pro'); } : onNext} hint={`${waiting} waiting`} /> : null}
             <Button label="See the picture" kind={waiting ? 'quiet' : 'primary'} onPress={() => router.dismissTo('/')} />
           </>

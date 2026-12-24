@@ -1,5 +1,5 @@
 // The picture as it stands: warm paper, the pen outline, and the museum's own colour wherever a piece has been done.
-import { Canvas, drawAsImage, FillType, Group, Image, ImageFormat, Path, Rect, type SkImage, type SkPath, Skia, useImage } from '@shopify/react-native-skia';
+import { Canvas, Circle, drawAsImage, FillType, Group, Image, ImageFormat, Path, Rect, type SkImage, type SkPath, Skia, useImage } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -52,15 +52,17 @@ export function Scene({ art, done, rest, share, color, ink }: Layers) {
   );
 }
 
-// The paper is light in dark mode too, so the outline keeps its light-mode red.
+// The paper is light in dark mode too, so the ring keeps its light-mode red, on white so that it is found among red flowers.
 const MARK = '#8f2f22';
-/** One piece outlined in the picture. `k` is how many points one of the picture's units takes on the screen. Never in the poster. */
-export function Outline({ id, i, k }: { id: PicId; i: number; k: number }) {
-  const path = pathsOf(id)[i];
+const RING = 15; // the smallest ring, in points from its middle
+/** One piece ringed in the picture. `k` is how many points one of the picture's units takes on the screen. Never in the poster. */
+export function Ring({ id, i, k }: { id: PicId; i: number; k: number }) {
+  const [l, t, r, b] = artOf(id).pieces[i].b;
+  const at = { cx: (l + r) / 2, cy: (t + b) / 2, r: Math.max(RING / k, Math.hypot(r - l, b - t) / 2 + 3 / k) };
   return (
     <Group>
-      <Path path={path} color={MARK} opacity={0.2} />
-      <Path path={path} color={MARK} style="stroke" strokeWidth={2 / k} />
+      <Circle {...at} color="#ffffff" style="stroke" strokeWidth={7 / k} />
+      <Circle {...at} color={MARK} style="stroke" strokeWidth={3 / k} />
     </Group>
   );
 }
@@ -70,14 +72,14 @@ export function Painting({ id, done, width, label }: { id: PicId; done: Readonly
   return <Hung layers={useLayers(id, done)} width={width} label={label} />;
 }
 
-/** The same, for a screen that already holds the picture's layers. `mark` is a piece to outline. */
+/** The same, for a screen that already holds the picture's layers. `mark` is a piece to circle. */
 export function Hung({ layers, width, label, mark = null }: { layers: Layers; width: number; label: string; mark?: number | null }) {
   const height = Math.round((width * layers.art.h) / layers.art.w);
   const k = width / layers.art.w;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={[st.mount, { width: width + 2 * MOUNT }]}>
       <Canvas style={{ width, height }}>
-        <Group transform={[{ scale: k }]}><Scene {...layers} />{mark !== null ? <Outline id={layers.id} i={mark} k={k} /> : null}</Group>
+        <Group transform={[{ scale: k }]}><Scene {...layers} />{mark !== null ? <Ring id={layers.id} i={mark} k={k} /> : null}</Group>
       </Canvas>
     </View>
   );

@@ -50,15 +50,15 @@ export function suggested(done: ReadonlySet<number>): number | null {
   return null;
 }
 
-/** The piece that comes tomorrow, to be outlined in the picture: the next in the suggested order. Null when a piece is waiting
+/** The piece that comes tomorrow, to be circled in the picture: the next in the suggested order. Null when a piece is waiting
  *  now, when tomorrow brings none, or when it would need Pro (that is not a promise to make in the picture). */
 export function tomorrowsPiece(d: Data, p: Progress, todayIso: string, pro: boolean): number | null {
   if (p.waiting || !p.next || p.next > addDays(todayIso, 1) || !(pro || freeLeft(d) > 0)) return null;
   return suggested(p.done);
 }
 
-/** Said where that piece is outlined. */
-export const OUTLINED = 'The next piece comes tomorrow: the outlined one.';
+/** Said where that piece is circled. */
+export const CIRCLED = 'The next piece comes tomorrow: the circled one.';
 
 /** The day a picture is finished by someone who keeps up. */
 export const finishDay = (started: string) => addDays(started, PIECES - 1);

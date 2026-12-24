@@ -34,7 +34,7 @@ name: Start another picture
     commands:
       - takeScreenshot: 12a-glimpse
 - extendedWaitUntil:
-    visible: "Piece 1 of 365. The next piece comes tomorrow: the outlined one."
+    visible: "Piece 1 of 365. The next piece comes tomorrow: the circled one."
     timeout: 30000
 # In the upgrade run this is the first piece coloured on the new version, so the rating's moment.
 # iOS decides itself whether Apple's rating prompt shows, so it is closed if it came and never required; run.sh checks that

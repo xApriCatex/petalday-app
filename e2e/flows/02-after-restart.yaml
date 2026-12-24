@@ -7,6 +7,6 @@ name: The picture survives a restart
 - extendedWaitUntil:
     visible: "Done for today"
     timeout: 120000
-- assertVisible: "1 of 365 colou?red. The next piece comes tomorrow: the outlined one."
+- assertVisible: "1 of 365 colou?red. The next piece comes tomorrow: the circled one."
 - waitForAnimationToEnd
 - takeScreenshot: 06-after-restart
