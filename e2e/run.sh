@@ -159,25 +159,19 @@ close_app() {
   echo "FAILED: the app was still running 10 s after it was closed"; return 1
 }
 
-# The finished picture shows for about five seconds after the first piece, and one step of the robot's can take four: too short
-# to be waited for (43af). So the phone is photographed for 8 s from the moment the piece is saved, and check_glimpse.py looks
-# for the picture in the photographs. The app's database is only ever copied here: reading the real one could hold up the app's saving.
+# The finished picture shows for about five seconds after the first piece: too short to be waited for (43af), as one step of
+# the robot's can take that long, and so can one call of the Mac's screenshot tool (run 51529092509: 8 s). So the phone is
+# filmed through the whole of flow 01, and check_glimpse.py looks for the picture in stills taken out of the film.
 photograph_glimpse() {
-  local DIR="$OUT/glimpse" FILE="" N=0 END X
+  local DIR="$OUT/glimpse" PID
   mkdir -p "$DIR"
-  while :; do
-    if [ -z "$FILE" ]; then FILE="$(db)"; [ -n "$FILE" ] || { sleep 1; continue; }; fi
-    if [ -f "$FILE-wal" ] || ! cmp -s "$FILE" "$DIR/last.db"; then
-      cp "$FILE" "$DIR/last.db" 2>/dev/null; rm -f "$DIR"/copy.db*
-      for X in "" -wal; do [ -f "$FILE$X" ] && cp "$FILE$X" "$DIR/copy.db$X" 2>/dev/null; done
-      [ "$(sqlite3 "$DIR/copy.db" "select count(*) from item where kind = 'piece'" 2>/dev/null)" = 1 ] && break
-    fi
-    sleep 0.2
-  done
-  END=$((SECONDS + 8))
-  while [ $SECONDS -lt $END ]; do
-    N=$((N + 1)); xcrun simctl io "$UDID" screenshot --type=jpeg "$DIR/$(printf %02d $N).jpg" >/dev/null 2>&1
-  done
+  set -m  # only then does the recorder hear the INT that ends a film properly: a background job ignores it otherwise
+  xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$DIR/film.mp4" >"$DIR/film.txt" 2>&1 & PID=$!
+  set +m
+  until [ -f "$DIR/stop" ] || ! kill -0 "$PID" 2>/dev/null; do sleep 0.5; done
+  kill -INT "$PID" 2>/dev/null
+  for _ in $(seq 1 120); do kill -0 "$PID" 2>/dev/null || return 0; sleep 0.5; done
+  echo "The film was not finished a minute after it was stopped"; kill -9 "$PID" 2>/dev/null
 }
 python3 "$HERE/check_glimpse.py" --selftest || { echo "ROBOT RUN FAILED: check_glimpse.py misjudged its samples"; exit 1; }
 
@@ -243,10 +237,7 @@ for F in $FLOWS; do
     fi
     break
   done
-  if [ -n "$CAMERA" ]; then
-    [ $CODE -ne 0 ] || for _ in $(seq 1 20); do kill -0 "$CAMERA" 2>/dev/null || break; sleep 1; done
-    kill "$CAMERA" 2>/dev/null; wait "$CAMERA" 2>/dev/null
-  fi
+  if [ -n "$CAMERA" ]; then touch "$OUT/glimpse/stop"; wait "$CAMERA"; fi
   if [ $CODE -ne 0 ]; then
     FAILED=1
     echo "FAILED: $F (exit $CODE)."

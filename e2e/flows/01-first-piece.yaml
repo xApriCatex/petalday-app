@@ -1,7 +1,7 @@
 # First launch from nothing: the welcome, one tap to the first piece, rubbed in with a finger until it completes itself, then
 # the look at the finished picture and the circled piece. The finished picture shows for about five seconds and a step here can
-# take four, so it is not waited for: run.sh photographs the phone from the moment the piece is saved, and fails when no
-# photograph shows it. run.sh also checks the app's own database: that piece, the picture's start day, no rating request yet.
+# take as long, so it is not waited for: run.sh films this flow, and fails when no still of the film shows that picture.
+# run.sh also checks the app's own database: that piece, the picture's start day, no rating request yet.
 # The upgrade run starts with upgrade/01-first-piece.yaml instead; it must take every picture this flow takes at its top level.
 appId: app.petalday
 name: First run colours the first piece
