@@ -59,6 +59,15 @@
     "typecheck": "tsc --noEmit"
   },
   "private": true,
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "buildFromSource": [
+          "expo-notifications"
+        ]
+      }
+    }
+  },
   "jest": {
     "preset": "jest-expo",
     "restoreMocks": true,

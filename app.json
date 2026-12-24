@@ -29,6 +29,7 @@
     },
     "plugins": [
       "./plugins/no-push",
+      "./plugins/reminders-travel",
       "expo-router",
       [
         "expo-splash-screen",

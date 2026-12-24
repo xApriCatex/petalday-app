@@ -140,6 +140,35 @@ arrange_reminder() {
   echo "A piece of Floral Wreath is waiting, and the reminder is set for $((AT / 60)):$(printf %02d $((AT % 60))); it is $(date +%H:%M:%S)"
 }
 
+# Flow 08 takes the phone on a journey: the simulated phone goes by the Mac's clock and follows it at once (seen in run
+# 51663022625). Two places an hour apart that never change their clocks; GitHub lends a new Mac for every run, so only there.
+WEST=Atlantic/Cape_Verde EAST=Africa/Abidjan
+HOME_ZONE="$(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')"
+mac_zone() { # and it is looked at, not believed
+  sudo -n systemsetup -settimezone "$1" >/dev/null 2>&1
+  [ "$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')" = "$1" ] || { echo "FAILED: the Mac's clock could not be set to $1"; return 1; }
+}
+# In the first hour of the day by the eastern clock the western one is still at yesterday; near midnight, as for flow 07.
+no_journey() {
+  [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] || { echo "this is not one of GitHub's own Macs, so its clock is left alone"; return 0; }
+  [ -n "$HOME_ZONE" ] || { echo "the Mac does not say which time zone it is in"; return 0; }
+  local M; M="$(TZ=$EAST minute_of_day)"
+  [ "$M" -ge 60 ] && [ "$M" -lt $((1440 - 30)) ] || { echo "it is too near midnight for the journey"; return 0; }
+  return 1
+}
+# With the app closed: the phone is in the west, the reminder is set for $LEAD minutes from now by the eastern clock.
+before_journey() {
+  rm -f "$OUT/08-arrived.txt"
+  mac_zone $WEST || return 1
+  TZ=$EAST arrange_reminder
+}
+# The picture is taken, then the app is left: 20 seconds later the phone is in the east.
+travel() {
+  until [ -n "$(find "$OUT" "$PWD" -name '16-before-the-journey.png' -newer "$OUT/.journey" 2>/dev/null | head -1)" ]; do sleep 2; done
+  sleep 20
+  mac_zone $EAST && date '+%H:%M:%S %Z' >"$OUT/08-arrived.txt"
+}
+
 # Which processes the app ran in during flow 07. If iOS closed it in the wait, the tap starts it afresh, and that opens on Today by
 # itself: the reminder is proven, the move from Settings to Today is not, and the run says so.
 note_processes() { while :; do pgrep -f "\.app/$NAME\$"; sleep 1; done >"$OUT/07-processes.txt" 2>/dev/null; }
@@ -212,7 +241,7 @@ for _ in $(seq 1 300); do kill -0 "$WARM" 2>/dev/null || break; sleep 1; done
 if kill -0 "$WARM" 2>/dev/null; then kill "$WARM" 2>/dev/null; echo "Robot warm-up: gave up after 5 minutes"; else echo "Robot warm-up: done"; fi
 
 # The flows, in order (APP-CHECKLIST 43ag): every one must exist and run, and a flow file not in this list fails.
-FLOWS="01-first-piece 02-after-restart 02b-reminder-on 02c-reminder-kept 03a-year 03b-pictures 03c-settings-pro 04-share 05-look 06-another-picture 07-reminder-arrives"
+FLOWS="01-first-piece 02-after-restart 02b-reminder-on 02c-reminder-kept 03a-year 03b-pictures 03c-settings-pro 04-share 05-look 06-another-picture 07-reminder-arrives 08-after-a-journey"
 FAILED=0
 NOT_RUN=""  # a flow left out on purpose, with the reason printed: never counted as covered
 # The date the phone's clock showed when the first piece was coloured (the simulator uses the Mac's clock).
@@ -244,6 +273,11 @@ for F in $FLOWS; do
     echo "NOT RUN: $F. It is $(date +%H:%M) on this Mac, and the reminder it waits for would come too near midnight. This run says nothing about a reminder arriving."
     continue
   fi
+  if [ "$F" = 08-after-a-journey ] && WHY="$(no_journey)"; then
+    NOT_RUN="$NOT_RUN${NOT_RUN:+ }$F"
+    echo "NOT RUN: $F, because $WHY. This run says nothing about a journey to another time zone."
+    continue
+  fi
   # Upgrade run: until the new build is installed, the old version is walked by its own flow where its screens differ.
   if [ -n "$OLD_APP" ] && [ "$UPDATED" = 0 ] && [ -f "$HERE/upgrade/$F.yaml" ]; then
     FLOW="$HERE/upgrade/$F.yaml"; echo "On the old version: upgrade/$F.yaml"
@@ -256,11 +290,14 @@ for F in $FLOWS; do
     close_app || { FAILED=1; CODE=1; break; }
     NOTES=""
     case "$F" in 07-*) arrange_reminder || { FAILED=1; CODE=1; break; }; note_processes & NOTES=$! ;; esac
+    TRAVELS=""
+    case "$F" in 08-*) touch "$OUT/.journey"; before_journey || { mac_zone "$HOME_ZONE"; FAILED=1; CODE=1; break; }; travel & TRAVELS=$! ;; esac
     maestro --device "$UDID" test "$FLOW" \
       --test-output-dir="$OUT/$F" --debug-output="$OUT/$F/debug" --flatten-debug-output \
       --format=JUNIT --output="$OUT/$F.xml" 2>&1 | tee "$OUT/$F.console"
     CODE=${PIPESTATUS[0]}  # the console is kept: a driver that never starts leaves its words only there
     [ -z "$NOTES" ] || { kill "$NOTES"; wait "$NOTES"; } 2>/dev/null
+    [ -z "$TRAVELS" ] || { { kill "$TRAVELS"; wait "$TRAVELS"; } 2>/dev/null; mac_zone "$HOME_ZONE" || FAILED=1; }
     [ $CODE -ne 0 ] || break
     stood
     # Whose fault: retry_rule.py says "again" (this flow once more), "rerun" (the whole run, from a wiped phone) or "fail".
@@ -322,6 +359,10 @@ for F in $FLOWS; do
       moved_or_restarted
       check_rows "still has the reminder on, at the time it came" "1|{\"on\":true,\"at\":$AT};" "$REMIND" || FAILED=1
       check_rows "has the same two pieces after the reminder" "roses:0;trellis:0;" "select id from item where kind = 'piece' order by id" || FAILED=1 ;;
+    08-*)
+      # Without the journey the reminder would have come too, and nothing would be proven.
+      if [ -s "$OUT/08-arrived.txt" ]; then echo "The phone arrived in the east at $(cat "$OUT/08-arrived.txt")"; else echo "FAILED: the phone never travelled"; FAILED=1; fi
+      check_rows "still has the reminder at its time of day after the journey" "1|{\"on\":true,\"at\":$AT};" "$REMIND" || FAILED=1 ;;
   esac
 done
 
@@ -344,7 +385,7 @@ if [ -n "$CRASHES" ]; then
 fi
 
 echo "==== screenshots ===="
-python3 "$HERE/check_shots.py" "$OUT" --not-run "$NOT_RUN" || FAILED=1
+python3 "$HERE/check_shots.py" "$OUT" --not-run $NOT_RUN || FAILED=1  # a word for each flow left out
 xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
 if [ $FAILED -ne 0 ]; then echo "ROBOT RUN FAILED"; exit 1; fi
 echo "ROBOT RUN PASSED${NOT_RUN:+, without $NOT_RUN (not run, see above)}"
