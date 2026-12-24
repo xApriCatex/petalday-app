@@ -68,7 +68,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: sim-app
-          key: simapp-v1-${{ hashFiles('src/**', 'assets/**', 'app.json', 'package.json', 'package-lock.json', '.npmrc', 'tsconfig.json', 'ci/build-sim.sh') }}-${{ steps.xc.outputs.v }}
+          key: simapp-v1-${{ hashFiles('src/**', 'assets/**', 'plugins/**', 'app.json', 'package.json', 'package-lock.json', '.npmrc', 'tsconfig.json', 'ci/build-sim.sh') }}-${{ steps.xc.outputs.v }}
       - uses: actions/setup-node@v4
         if: steps.built.outputs.cache-hit != 'true'
         with:

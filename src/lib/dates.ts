@@ -33,6 +33,6 @@ export const dayAndDate = (iso: string, locale?: string) => fmt(iso, { weekday: 
  *  iPhone's own 24-Hour Time switch is not in the locale, which is all that Intl looks at there. */
 export function timeOfDay(at: number, h24: boolean, locale?: string): string {
   try {
-    return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', hourCycle: h24 ? 'h23' : 'h12', numberingSystem: 'latn', timeZone: 'UTC' }).format(new Date(at * 60_000));
+    return new Intl.DateTimeFormat(locale, { hour: h24 ? '2-digit' : 'numeric', minute: '2-digit', hourCycle: h24 ? 'h23' : 'h12', numberingSystem: 'latn', timeZone: 'UTC' }).format(new Date(at * 60_000));
   } catch { return `${pad(Math.floor(at / 60))}:${pad(at % 60)}`; }
 }
