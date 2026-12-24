@@ -8,7 +8,8 @@ const KEY = 'petalday.v1';
 const phone = {
   may: 'yes' as May, list: new Map<string, Slot & { body?: string }>(), shown: 0, asked: 0, calls: [] as string[], slow: 0,
   now: 0, most: 0, // calls that change the list or read it, at once
-  breaks: '' as string, never: '' as string, deaf: false, lag: 0, // lag: how long one taken away is still listed
+  breaks: '' as string, never: '' as string, refuses: 0, deaf: false, // refuses: how many more notices iOS will not take
+  lag: 0, // lag: how long one taken away is still listed
 };
 const mockPhone = phone;
 jest.mock('../notify', () => {
@@ -22,7 +23,7 @@ jest.mock('../notify', () => {
     may: async () => { await step('may'); return mockPhone.may; },
     askMay: async () => { mockPhone.asked++; if (mockPhone.may === 'ask') mockPhone.may = 'yes'; return mockPhone.may; },
     pending: async () => { await step('pending'); return [...mockPhone.list.values()].map(({ id, day, at }) => ({ id, day, at })); },
-    set: async (n: Reminder) => { await step('set'); if (!mockPhone.deaf) mockPhone.list.set(n.id, { id: n.id, day: n.day, at: n.at, body: n.body }); },
+    set: async (n: Reminder) => { await step('set'); if (mockPhone.refuses) { mockPhone.refuses--; throw Object.assign(new Error('Source is not authorized'), { code: 'ERR_REFUSED' }); } if (!mockPhone.deaf) mockPhone.list.set(n.id, { id: n.id, day: n.day, at: n.at, body: n.body }); },
     cancel: async (id: string) => {
       await step('cancel');
       const it = mockPhone.list.get(id);
@@ -75,7 +76,7 @@ const T = '2027-05-10', TOMORROW = '2027-05-11';
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date(2027, 4, 10, 12) });
   mem = {}; failGet = false; mockPro.status = 'free';
-  Object.assign(phone, { may: 'yes', shown: 0, asked: 0, slow: 0, breaks: '', never: '', deaf: false, lag: 0 });
+  Object.assign(phone, { may: 'yes', shown: 0, asked: 0, slow: 0, breaks: '', never: '', refuses: 0, deaf: false, lag: 0 });
   mockZone.is = 'Europe/London';
   phone.list.clear(); phone.calls.length = 0;
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
@@ -323,6 +324,29 @@ describe('iOS breaks down', () => {
     phone.never = '';
     s.colourPiece('trellis', 1, T); await rest();
     expect(listed()).toEqual(from(TOMORROW, 13));
+  });
+  test('iOS allows it but refuses the first ones all the same: tried again a moment later, and not said as a failure', async () => {
+    seed(1, 1, OFF); phone.may = 'ask';
+    const { s, r } = open(); await rest();
+    await r.mayShow(); phone.refuses = 14 + 14 + 3; // two passes in full and some of the third
+    s.setSetting('remind', ON); await rest();
+    expect(listed()).toEqual(from(T, 14));
+    expect(r.getReading().failed).toBe(false);
+    expect(warnings()).toEqual([]);
+  });
+  test('iOS goes on refusing: said as not set, with iOS’s own code in the log, and it stops trying', async () => {
+    seed(1, 1, ON); phone.refuses = 1e9;
+    const { r } = open(); await rest();
+    expect(r.getReading()).toMatchObject({ may: 'yes', failed: true });
+    expect(warnings()).toEqual([['reminder', 'ERR_REFUSED']]);
+    phone.calls.length = 0; await rest(60_000);
+    expect(phone.calls).toEqual([]);
+  });
+  test('iOS does not answer when one is set: given up after one wait, not four', async () => {
+    seed(1, 1, ON); phone.never = 'set';
+    const { r } = open(); await rest(r_ms(1));
+    expect(r.getReading().failed).toBe(true);
+    expect(phone.calls.filter(c => c === 'set')).toHaveLength(14);
   });
   test('iOS says yes but keeps nothing: said as not set, never as set', async () => {
     seed(1, 1, ON); phone.deaf = true;

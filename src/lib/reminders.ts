@@ -24,8 +24,9 @@ export const useReading = (): Reading => useSyncExternalStore(subscribe, getRead
 
 /** Rule 43fc: a call iOS never answers counts as failed after this long, so it cannot hold up every later run. */
 export const CALL_MS = 8000;
+const SILENT = new Error('no answer');
 async function call<T>(f: () => Promise<T>): Promise<T> {
-  let why: unknown = new Error('no answer');
+  let why: unknown = SILENT;
   const r = await limited<{ v: T } | null>(async () => { try { return { v: await f() }; } catch (e) { why = e; throw e; } }, null, CALL_MS);
   if (!r) throw why;
   return r.v;
@@ -45,7 +46,7 @@ function sure(): boolean {
 /** The plan iOS is known to hold; null when that is not known. */
 let held: string | null = null;
 
-const PASSES = 4; // one to change the list, one to see that it is right, and as many again
+const PASSES = 5; // one to change the list, one to see that it is right, and three more, each after a longer pause
 const PAUSE_MS = 250;
 async function run(full: boolean) {
   if (yearUnreadable()) return; // the empty stand-in has no reminder: going by it would cancel the person's own
@@ -53,6 +54,7 @@ async function run(full: boolean) {
   held = null;
   if (full) await call(clearShown).catch(log);
   let allowed: May | null = null;
+  let refused: unknown = null; // why iOS last would not take one
   try {
     for (let pass = 0; pass < PASSES; pass++) {
       if (pass > 1) await new Promise(r => setTimeout(r, pass * PAUSE_MS)); // iOS takes one away in its own time: its list may lag
@@ -69,9 +71,13 @@ async function run(full: boolean) {
         publish({ may: allowed, waiting, failed: false });
         return;
       }
-      await Promise.all(missing.map(n => call(() => set(n))));
+      // From iOS 27 on a refusal is said out loud (UNErrorDomain 2003, "not authorized"), and can come although it has just been
+      // allowed. So one is not the end: the next pass tries again. Only silence is, or five passes would keep the person waiting.
+      const answers = await Promise.allSettled(missing.map(n => call(() => set(n))));
+      refused = answers.find(a => a.status === 'rejected')?.reason ?? null;
+      if (refused === SILENT) break;
     }
-    throw new Error('the list never came right');
+    throw refused ?? new Error('the list never came right');
   } catch (e) {
     log(e);
     publish({ failed: true, ...(allowed ? { may: allowed } : {}) });
