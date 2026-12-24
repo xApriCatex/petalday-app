@@ -37,11 +37,15 @@ name: The reminder arrives and opens Today
       visible: ".*Today.s piece is ready.*"
     commands:
       - takeScreenshot: 13b-banner
+- extendedWaitUntil:
+    notVisible: ".*Today.s piece is ready.*"
+    timeout: 30000
+    optional: true
 # Pulled down from the top edge; what came before may need a push upwards to show.
 - repeat:
     times: 4
     while:
-      notVisible: ".*Today.s piece is ready.*One small piece of Floral Wreath.*"
+      notVisible: ".*Today.s piece is ready.*"
     commands:
       - swipe:
           start: 25%,0%

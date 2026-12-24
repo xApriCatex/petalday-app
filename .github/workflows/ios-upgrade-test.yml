@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 env:
-  OLD_COMMIT: 23659f90cf5d06f6d2c61004c1322d2138bf5977  # 1.0.1 build 7 (GitHub run 50995609861), as live on the App Store
+  OLD_COMMIT: 298928df003bcf207ad10ab6dd83d0e8871d46b2  # 1.1.0 build 8, with Apple since 2026-12-24: the version 1.2.0 updates
 
 jobs:
   old-app:
@@ -88,7 +88,7 @@ jobs:
   upgrade:
     needs: [old-app, new-app]
     runs-on: xcode-27
-    timeout-minutes: 180  # the robot flows measured 18-28 min, plus the update step
+    timeout-minutes: 180  # 8 flows measured about 21 min; the 11 of now, one with a 9-minute wait, are about 40, and there may be three tries
     steps:
       - uses: actions/checkout@v4
       - name: The built store version

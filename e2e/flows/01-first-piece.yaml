@@ -2,7 +2,9 @@
 # the look at the finished picture and the circled piece. The finished picture shows for about five seconds and a step here can
 # take as long, so it is not waited for: run.sh films this flow, and fails when no still of the film shows that picture.
 # run.sh also checks the app's own database: that piece, the picture's start day, no rating request yet.
-# The upgrade run starts with upgrade/01-first-piece.yaml instead; it must take every picture this flow takes at its top level.
+# The upgrade run starts with this same flow on the version on the store, for as long as that version shows these screens; when it no
+# longer does, its own flow goes into e2e/upgrade under the same name (run.sh then takes that one).
+# Every flow leaves iOS's question about notifications alone ("unset"): it must come up in 02b and nowhere else.
 appId: app.petalday
 name: First run colours the first piece
 ---

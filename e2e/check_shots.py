@@ -1,6 +1,6 @@
 """Second line against blank screens: checks the robot run's screenshots (App Pipeline/PLAYBOOK-qa.md).
 
-    python3 check_shots.py <folder with the .png screenshots>
+    python3 check_shots.py <folder with the .png screenshots> [--not-run <flow>]
 
 Petalday's screens are text and one picture on a plain background, so what is measured is ink: the share of
 pixels that differ clearly from the screen's own background colour. A screen that drew nothing (white, black or the
@@ -16,8 +16,12 @@ from PIL import Image
 
 # A blank or splash-only screen is below 0.005; the sparsest real screen has a title, a picture outline and buttons.
 FLOOR = 0.01
-# Every screenshot the flows take, read from the flows themselves so the two can't drift apart (43as).
-EXPECTED = sorted(n for f in (Path(__file__).parent / 'flows').glob('*.yaml')
+
+
+def expected(not_run=()):
+    """Every screenshot the flows take, read from the flows themselves so the two can't drift apart (43as), less those of a
+    flow that run.sh left out and has said so."""
+    return sorted(n for f in (Path(__file__).parent / 'flows').glob('*.yaml') if f.stem not in not_run
                   for n in re.findall(r'^- takeScreenshot: (\S+)$', f.read_text(encoding='utf-8'), re.M))
 
 
@@ -32,9 +36,13 @@ def ink(path):
 
 def main():
     folder = Path(sys.argv[1])
+    not_run = [f for f in sys.argv[3:] if f] if sys.argv[2:3] == ['--not-run'] else []
+    names = expected(not_run)
+    for f in not_run:
+        print(f'NOT RUN, so nothing is expected of it: {f}')
     found = {p.stem: p for p in folder.rglob('*.png') if 'driver-died' not in str(p)}  # a robot-driver retry's first try is not this run's screen
-    bad = [] if EXPECTED else ['the flows take no screenshots']
-    for name in EXPECTED:
+    bad = [] if names else ['the flows take no screenshots']
+    for name in names:
         if name not in found:
             print(f'{name:26} MISSING')
             bad.append(f'{name}: no screenshot')

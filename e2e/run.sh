@@ -117,9 +117,28 @@ check_rows() {
   return 1
 }
 
-# How many rating requests the app says it has used up; no row before the first piece coloured on 1.1.0, then 0 until the
-# second piece ever (flow 06).
+# How many rating requests the app says it has used up: 0 from the first piece on (1.1.0 and later), until the second piece
+# ever (flow 06).
 RATED="select count(*), max(json) from item where kind = 'setting' and id = 'rateAsked'"
+# The daily reminder as saved: how many rows, and what the one row says. None until it is first touched.
+REMIND="select count(*), max(json) from item where kind = 'setting' and id = 'remind'"
+
+# Flow 07 sees a reminder really arrive. A piece must be waiting today and the reminder must be set for a few minutes ahead: with the
+# app closed, a picture that is not started is chosen and the time written into the app's own database, as the app writes them.
+# 9 minutes: the robot has taken up to 4 to start and 2 to reach Settings, and by the time shown the app must be left again.
+LEAD=9
+minute_of_day() { local H M; read -r H M < <(date '+%H %M'); echo $((10#$H * 60 + 10#$M)); }
+# Two tries of flow 07, each up to its reminder, must end before midnight: after that "today" is another day.
+too_late_today() { [ "$(minute_of_day)" -ge $((1440 - 25)) ]; }
+arrange_reminder() {
+  local FILE
+  FILE="$(db)"; [ -n "$FILE" ] || { echo "FAILED: no database to set the reminder in"; return 1; }
+  AT=$(($(minute_of_day) + LEAD))
+  [ "$AT" -lt 1440 ] || { echo "FAILED: midnight is too near for another try"; return 1; }
+  sqlite3 "$FILE" "insert or replace into item (kind, id, json) values ('setting', 'active', '\"wreath\"'), ('setting', 'remind', '{\"on\":true,\"at\":$AT}');" ||
+    { echo "FAILED: the reminder could not be written into the app's database"; return 1; }
+  echo "A piece of Floral Wreath is waiting, and the reminder is set for $((AT / 60)):$(printf %02d $((AT % 60))); it is $(date +%H:%M:%S)"
+}
 
 # Maestro's helper on the phone never answering at all (its log ends still polling "XCUITest driver status check",
 # no step ever ran) is the Mac's fault too (run 46149869567). Only the log's last lines count: every passing run
@@ -182,8 +201,9 @@ for _ in $(seq 1 300); do kill -0 "$WARM" 2>/dev/null || break; sleep 1; done
 if kill -0 "$WARM" 2>/dev/null; then kill "$WARM" 2>/dev/null; echo "Robot warm-up: gave up after 5 minutes"; else echo "Robot warm-up: done"; fi
 
 # The flows, in order (APP-CHECKLIST 43ag): every one must exist and run, and a flow file not in this list fails.
-FLOWS="01-first-piece 02-after-restart 03a-year 03b-pictures 03c-settings-pro 04-share 05-look 06-another-picture"
+FLOWS="01-first-piece 02-after-restart 02b-reminder-on 02c-reminder-kept 03a-year 03b-pictures 03c-settings-pro 04-share 05-look 06-another-picture 07-reminder-arrives"
 FAILED=0
+NOT_RUN=""  # a flow left out on purpose, with the reason printed: never counted as covered
 # The date the phone's clock showed when the first piece was coloured (the simulator uses the Mac's clock).
 DAY0="$(date +%F)"
 for X in "$HERE"/flows/*.yaml; do
@@ -208,6 +228,11 @@ for F in $FLOWS; do
   fi
   FLOW="$HERE/flows/$F.yaml"
   echo "==== $F ===="
+  if [ "$F" = 07-reminder-arrives ] && too_late_today; then
+    NOT_RUN="$F"
+    echo "NOT RUN: $F. It is $(date +%H:%M) on this Mac, and the reminder it waits for would come too near midnight. This run says nothing about a reminder arriving."
+    continue
+  fi
   # Upgrade run: until the new build is installed, the old version is walked by its own flow where its screens differ.
   if [ -n "$OLD_APP" ] && [ "$UPDATED" = 0 ] && [ -f "$HERE/upgrade/$F.yaml" ]; then
     FLOW="$HERE/upgrade/$F.yaml"; echo "On the old version: upgrade/$F.yaml"
@@ -215,9 +240,10 @@ for F in $FLOWS; do
   if [ ! -f "$FLOW" ]; then echo "FAILED: flow $F.yaml is missing"; FAILED=1; continue; fi
   VERDICT=fail
   CAMERA=""
-  case "$F" in 01-*) if [ -z "$OLD_APP" ]; then photograph_glimpse & CAMERA=$!; fi ;; esac  # the old version of an upgrade run has no such look
+  case "$F" in 01-*) if [ -z "$OLD_APP" ]; then photograph_glimpse & CAMERA=$!; fi ;; esac  # an upgrade run judges the update, not that look
   for TRY in 1 2; do
     close_app || { FAILED=1; CODE=1; break; }
+    case "$F" in 07-*) arrange_reminder || { FAILED=1; CODE=1; break; } ;; esac
     maestro --device "$UDID" test "$FLOW" \
       --test-output-dir="$OUT/$F" --debug-output="$OUT/$F/debug" --flatten-debug-output \
       --format=JUNIT --output="$OUT/$F.xml" 2>&1 | tee "$OUT/$F.console"
@@ -256,16 +282,19 @@ for F in $FLOWS; do
   case "$F" in
     01-*)
       check_rows "holds the first piece of Trellis and its start day" "trellis|1|1;" "select (select id from item where kind = 'picture'), (select count(*) from item where kind = 'piece'), (select count(*) from item where kind = 'piece' and id = 'trellis:0')" || { FAILED=1; break; }
-      # One piece is too early for a rating request; the old version of an upgrade run knows nothing of that note.
-      if [ -z "$OLD_APP" ]; then
-        check_rows "notes no rating request after the first piece" "1|0;" "$RATED" || FAILED=1
+      # One piece is too early for a rating request.
+      check_rows "notes no rating request after the first piece" "1|0;" "$RATED" || FAILED=1
+      if [ -z "$OLD_APP" ]; then  # an upgrade run is not filmed: it judges the update, not that look
         python3 "$HERE/check_glimpse.py" "$OUT/glimpse" || FAILED=1
       fi ;;
     02-*)
       check_rows "still holds that one piece, with its date" "trellis:0|\"$DAY0\"|\"$DAY0\";" "select id, json, (select json from item where kind = 'picture' and id = 'trellis') from item where kind = 'piece'" || FAILED=1
       # Opening the app never asks for a rating, just after an update least of all.
-      if [ -n "$OLD_APP" ]; then check_rows "notes no rating request after the update" "0|;" "$RATED" || FAILED=1
-      else check_rows "still notes no rating request" "1|0;" "$RATED" || FAILED=1; fi ;;
+      check_rows "still notes no rating request" "1|0;" "$RATED" || FAILED=1
+      # Nor does an update, or opening the app, bring a reminder: nothing is saved about one until the person touches it.
+      check_rows "holds nothing about a reminder" "0|;" "$REMIND" || FAILED=1 ;;
+    02b-*) check_rows "has the reminder on, at 19:00" "1|{\"on\":true,\"at\":1140};" "$REMIND" || FAILED=1 ;;
+    02c-*) check_rows "has the reminder off, its time kept" "1|{\"on\":false,\"at\":1140};" "$REMIND" || FAILED=1 ;;
     03*|05-*)
       check_rows "unchanged after looking round" "1|1;" "select (select count(*) from item where kind = 'piece'), (select count(*) from item where kind = 'picture')" || FAILED=1 ;;
     04-*)
@@ -276,6 +305,9 @@ for F in $FLOWS; do
       check_rows "has Rose Wreaths as the chosen picture" "\"roses\";" "select json from item where kind = 'setting' and id = 'active'" || FAILED=1
       # The second piece ever is the rating's moment, in an ordinary run and after an update alike.
       check_rows "notes one rating request" "1|1;" "$RATED" || FAILED=1 ;;
+    07-*)
+      check_rows "still has the reminder on, at the time it came" "1|{\"on\":true,\"at\":$AT};" "$REMIND" || FAILED=1
+      check_rows "has the same two pieces after the reminder" "roses:0;trellis:0;" "select id from item where kind = 'piece' order by id" || FAILED=1 ;;
   esac
 done
 
@@ -298,7 +330,7 @@ if [ -n "$CRASHES" ]; then
 fi
 
 echo "==== screenshots ===="
-python3 "$HERE/check_shots.py" "$OUT" || FAILED=1
+python3 "$HERE/check_shots.py" "$OUT" --not-run "$NOT_RUN" || FAILED=1
 xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
 if [ $FAILED -ne 0 ]; then echo "ROBOT RUN FAILED"; exit 1; fi
-echo "ROBOT RUN PASSED"
+echo "ROBOT RUN PASSED${NOT_RUN:+, without $NOT_RUN (not run, see above)}"

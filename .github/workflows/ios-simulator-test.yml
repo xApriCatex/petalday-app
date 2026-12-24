@@ -1,6 +1,6 @@
 # Robot run of the real Petalday on a simulated iPhone: builds the app for the simulator and taps through the
-# first run and the first piece, rubbed in with a finger; that it is kept after a restart; the other screens; and the
-# picture file made for sharing. The app's own database is read after each (e2e/).
+# first run and the first piece, rubbed in with a finger; that it is kept after a restart; the daily reminder, turned on, kept,
+# turned off and at the end really arriving; the other screens; and the picture file made for sharing. The app's own database is read after each (e2e/).
 # By itself:  gh workflow run ios-simulator-test.yml
 # It is also the first job of ios-testflight.yml: nothing is signed or sent to TestFlight unless this passed.
 # Method: App Pipeline/PLAYBOOK-qa.md.
@@ -13,7 +13,7 @@ on:
 jobs:
   robot:
     runs-on: xcode-27
-    timeout-minutes: 60  # Spokeshelf's similar run took 38 min with a 7-minute wait Petalday does not have; a hung run stops here
+    timeout-minutes: 150  # 43ft: 15 min to build and 31 for 8 flows measured (run 51538189660), some 19 more expected for the three about the reminder (one waits 9 min); half again, and room for a second try
     env:
       CI: "1"
     steps:
