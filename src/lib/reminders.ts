@@ -37,10 +37,16 @@ const log = (e: unknown) => { const x = e as { code?: unknown; name?: unknown } 
 // wrong either way, and what is in it stays until the answer is there.
 const planNow = () => planOf(getData(), proSettled() ? isPro() : true, new Date());
 const names = (plan: Reminder[]) => plan.map(n => n.id).join(' ');
+/** The plan is the right one: whether this phone has Pro is known, or makes no difference (free pieces are left). */
+function sure(): boolean {
+  const now = new Date();
+  return proSettled() || names(planOf(getData(), true, now)) === names(planOf(getData(), false, now));
+}
 /** The plan iOS is known to hold; null when that is not known. */
 let held: string | null = null;
 
 const PASSES = 4; // one to change the list, one to see that it is right, and as many again
+const PAUSE_MS = 250;
 async function run(full: boolean) {
   if (yearUnreadable()) return; // the empty stand-in has no reminder: going by it would cancel the person's own
   if (!full && names(planNow()) === held) return;
@@ -49,13 +55,14 @@ async function run(full: boolean) {
   let allowed: May | null = null;
   try {
     for (let pass = 0; pass < PASSES; pass++) {
+      if (pass > 1) await new Promise(r => setTimeout(r, pass * PAUSE_MS)); // iOS takes one away in its own time: its list may lag
       const waiting = await call(pending);
       const plan = planNow();
       const same = (a: Slot, b: Slot) => a.id === b.id && a.day === b.day && a.at === b.at;
       const wrong = waiting.filter(w => !plan.some(n => same(n, w)));
       await Promise.all(wrong.map(w => call(() => cancel(w.id))));
       allowed ??= await call(may);
-      const settled = allowed === 'yes' && proSettled();
+      const settled = allowed === 'yes' && sure();
       const missing = settled ? plan.filter(n => !waiting.some(w => same(n, w))) : [];
       if (!wrong.length && !missing.length) {
         held = settled || !plan.length ? names(plan) : null;

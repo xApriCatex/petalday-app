@@ -55,8 +55,9 @@ export function isPro() {
   return state.status === 'owned';
 }
 
-/** False until it is known whether this phone has Pro: the first moments after opening, longer without a connection. */
-export const proSettled = () => state.status !== 'checking';
+/** False until it is known whether this phone has Pro: the first moments after opening, and while neither the saved copies nor
+ *  Apple could say (CHECK_FAILED), when `status` reads 'free' without anybody having said so. */
+export const proSettled = () => state.status === 'owned' || (state.status !== 'checking' && state.error !== CHECK_FAILED);
 
 
 /** Pro is on. Resolves true once at least one copy on this phone holds it. */

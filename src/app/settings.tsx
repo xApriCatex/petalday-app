@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { attempt } from '@/components/attempt';
 import { confirm, notify } from '@/components/confirm';
 import { Reminder } from '@/components/reminder';
+import { stay } from '@/components/stay';
 import { Body, Group, H2, Muted, Row, Screen } from '@/components/ui';
 import { backupName, makeBackup, readBackup } from '@/lib/backup';
 import { today } from '@/lib/dates';
@@ -45,6 +46,8 @@ export default function Settings() {
   };
   const picker = useRef(0);
   const [picking, setPicking] = useState(false);
+  const [asking, setAsking] = useState(false); // "Replace your pictures?" is up
+  useEffect(() => (picking || asking ? stay() : undefined), [picking, asking]);
   useEffect(() => () => { picker.current++; }, []);
   const restore = async () => {
     const mine = ++picker.current;
@@ -55,8 +58,9 @@ export default function Settings() {
       setPicking(false);
       if (text === null) return;
       const r = readBackup(text);
+      setAsking(true);
       const ok = await confirm('Replace your pictures?',
-        `The backup has ${pieces(r.pieces)}. It replaces everything here now (${pieces(Object.keys(getData().pieces).length)}).${r.ahead ? " Some of its days are later than this phone's date. If the date is right, Petalday can move them back afterwards." : ''}`, 'Restore');
+        `The backup has ${pieces(r.pieces)}. It replaces everything here now (${pieces(Object.keys(getData().pieces).length)}).${r.ahead ? " Some of its days are later than this phone's date. If the date is right, Petalday can move them back afterwards." : ''}`, 'Restore').finally(() => setAsking(false));
       if (mine === picker.current && ok && attempt(() => replaceYear(r.next), "Couldn't restore")) setFlash(`Restored ${pieces(r.pieces)}.`);
     } catch (e) {
       if (mine !== picker.current) return;

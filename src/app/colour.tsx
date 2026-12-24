@@ -76,6 +76,7 @@ function OnePiece({ pic, i, done, waiting, next, tomorrow, finishes, needsPro, o
   const [short, setShort] = useState<'gaps' | 'missed' | 'unsaved' | null>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const finished = done.has(i);
+  useEffect(() => (finished ? undefined : stay()), [finished]); // coloured, and left like that until the next day: a reminder leads to Today
 
   // Where the picture sits when whole, and when moved in on this piece.
   const fit = Math.min(box.w / art.w, box.h / art.h) || 0.1;

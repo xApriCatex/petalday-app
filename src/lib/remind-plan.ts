@@ -6,6 +6,7 @@ import type { Data } from './model';
 import { PICTURES } from './pictures';
 import { blockedBy } from './store';
 import { say } from './words';
+import { zone } from './zone';
 
 export const DAYS_AHEAD = 14;
 /** The time offered first: 19:00. */
@@ -23,7 +24,7 @@ export const momentOf = ({ day, at }: Pick<Slot, 'day' | 'at'>) =>
 export function planOf(d: Data, pro: boolean, now: Date): Reminder[] {
   const { remind, active } = d.settings;
   if (!remind?.on) return [];
-  const first = today(now), at = remind.at, out: Reminder[] = [];
+  const first = today(now), at = remind.at, here = zone(), out: Reminder[] = [];
   let waits = false; // a piece that waits on one day still waits on the next, so the year is read only until the first such day
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const day = addDays(first, i);
@@ -32,8 +33,11 @@ export function planOf(d: Data, pro: boolean, now: Date): Reminder[] {
     if (why === 'finished' || why === 'pro') return []; // no day to come changes that
     if (why) continue;
     waits = true;
-    // The name holds all that can change, so one that is already set right is recognised and left alone.
-    out.push({ id: `piece-${day}-${at}-${active}`, day, at, title: say("Today's piece is ready"),
+    // A time inside the hour the clock skips in spring does not exist that day: the time the clock shows instead.
+    const real = new Date(momentOf({ day, at })), then = real.getHours() * 60 + real.getMinutes();
+    // The name holds all that can change, so one that is already set right is recognised and left alone. The time zone too: iOS may
+    // hold a reminder to the zone it was made in, so after a journey all are made again when the app is next opened.
+    out.push({ id: `piece-${day}-${then}-${active}-${here}`, day, at: then, title: say("Today's piece is ready"),
       body: say(`One small piece of ${PICTURES[active].name}, whenever you have a minute.`) });
   }
   return out;
