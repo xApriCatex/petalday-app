@@ -176,6 +176,27 @@ test('43bu: a keychain that cannot be read is never written over, and the copy o
   expect(mockKeychain.value).toBe('1 99999999999999');
 });
 
+test('neither the saved copies nor Apple could say: free to look at, but not known; known again once either answers', async () => {
+  mockKeychain.refuseReads = true;
+  mockIap.initConnection.mockImplementation(async () => false);
+  const a = load();
+  expect(a.proSettled()).toBe(false);
+  await a.startPro(); await settle();
+  expect(a.isPro()).toBe(false);
+  expect(a.proSettled()).toBe(false);
+  mockIap.initConnection.mockImplementation(async () => true);
+  await a.refresh(); await settle();
+  expect(a.proSettled()).toBe(true); // Apple says: not bought
+  expect(a.isPro()).toBe(false);
+});
+
+test('offline with a phone that never had Pro: known to be free', async () => {
+  mockIap.initConnection.mockImplementation(async () => false);
+  const a = load();
+  await a.startPro(); await settle();
+  expect(a.proSettled()).toBe(true);
+});
+
 test('43bu: a refund waiting in a keychain that could not be read at launch locks Pro at the next check, offline too', async () => {
   mockIap.getAvailablePurchases.mockImplementation(async () => owned);
   const a = load();

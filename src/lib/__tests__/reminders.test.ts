@@ -8,7 +8,7 @@ const KEY = 'petalday.v1';
 const phone = {
   may: 'yes' as May, list: new Map<string, Slot & { body?: string }>(), shown: 0, asked: 0, calls: [] as string[], slow: 0,
   now: 0, most: 0, // calls that change the list or read it, at once
-  breaks: '' as string, never: '' as string, deaf: false,
+  breaks: '' as string, never: '' as string, deaf: false, lag: 0, // lag: how long one taken away is still listed
 };
 const mockPhone = phone;
 jest.mock('../notify', () => {
@@ -23,11 +23,17 @@ jest.mock('../notify', () => {
     askMay: async () => { mockPhone.asked++; if (mockPhone.may === 'ask') mockPhone.may = 'yes'; return mockPhone.may; },
     pending: async () => { await step('pending'); return [...mockPhone.list.values()].map(({ id, day, at }) => ({ id, day, at })); },
     set: async (n: Reminder) => { await step('set'); if (!mockPhone.deaf) mockPhone.list.set(n.id, { id: n.id, day: n.day, at: n.at, body: n.body }); },
-    cancel: async (id: string) => { await step('cancel'); mockPhone.list.delete(id); },
+    cancel: async (id: string) => {
+      await step('cancel');
+      const it = mockPhone.list.get(id);
+      if (mockPhone.lag) setTimeout(() => { if (mockPhone.list.get(id) === it) mockPhone.list.delete(id); }, mockPhone.lag); else mockPhone.list.delete(id);
+    },
     clearShown: async () => { await step('clear'); mockPhone.shown = 0; },
   };
 });
 jest.mock('../db', () => jest.requireActual('../db.ts'));
+const mockZone = { is: 'Europe/London' };
+jest.mock('../zone', () => ({ zone: () => mockZone.is }));
 const mockPro = { status: 'free', tell: new Set<() => void>() };
 jest.mock('../pro', () => ({
   ...jest.requireActual('../pro.ts'), isPro: () => mockPro.status === 'owned', proSettled: () => mockPro.status !== 'checking',
@@ -69,7 +75,8 @@ const T = '2027-05-10', TOMORROW = '2027-05-11';
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date(2027, 4, 10, 12) });
   mem = {}; failGet = false; mockPro.status = 'free';
-  Object.assign(phone, { may: 'yes', shown: 0, asked: 0, slow: 0, breaks: '', never: '', deaf: false });
+  Object.assign(phone, { may: 'yes', shown: 0, asked: 0, slow: 0, breaks: '', never: '', deaf: false, lag: 0 });
+  mockZone.is = 'Europe/London';
   phone.list.clear(); phone.calls.length = 0;
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
     getItem: (k: string) => { if (failGet) throw new Error('read'); return mem[k] ?? null; },
@@ -178,6 +185,38 @@ test('while it is not yet known whether this phone has Pro, a payer keeps the re
   expect(listed()).toEqual([]);
   buyPro(); await rest();
   expect(listed()).toEqual(from(T, 14));
+});
+
+test('not known whether this phone has Pro, with free pieces left: it makes no difference, so they are set at once', async () => {
+  seed(1, 1, ON); mockPro.status = 'checking';
+  const { r } = open(); await rest();
+  expect(listed()).toEqual(from(T, 14));
+  expect(r.getReading().failed).toBe(false);
+});
+
+test('after a journey every reminder is made again, once, in the new time zone', async () => {
+  seed(1, 1, ON);
+  open(); await rest();
+  const home = [...phone.list.keys()];
+  mockZone.is = 'America/New_York';
+  phone.calls.length = 0;
+  front(); await rest();
+  expect(listed()).toEqual(from(T, 14));
+  expect([...phone.list.keys()].filter(id => home.includes(id))).toEqual([]);
+  expect(phone.calls.filter(c => c === 'set')).toHaveLength(14);
+  phone.calls.length = 0;
+  front(); await rest();
+  expect(phone.calls).toEqual(['clear', 'pending', 'may']); // and then left alone
+});
+
+test('one taken away that iOS still lists for a moment is not a failure', async () => {
+  seed(1, 1, ON); phone.lag = 600;
+  const { s, r } = open(); await rest();
+  s.setSetting('remind', { on: true, at: 1200 }); await rest();
+  expect(r.getReading().failed).toBe(false);
+  expect(warnings()).toEqual([]);
+  expect(listed()).toEqual(from(T, 14));
+  expect(new Set([...phone.list.values()].map(n => n.at))).toEqual(new Set([1200]));
 });
 
 test('back in front after midnight, and midnight passing with the app open', async () => {

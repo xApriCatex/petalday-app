@@ -14,6 +14,7 @@ import type { PicId } from '../../lib/pictures';
 import { ASK_AT, dropRating, SETTLE_MS } from '../../lib/rate';
 import { getData, replaceYear, setSetting } from '../../lib/store';
 import { notify } from '../confirm';
+import { staying } from '../stay';
 import { useBigText } from '../ui';
 
 type Anim = { to: number; done: (() => void)[] };
@@ -235,6 +236,17 @@ describe('the rubbing', () => {
     expect(Object.keys(getData().pieces)).toEqual(['trellis:0']);
     expect(mockTouch.on).toBe(false);
   });
+});
+
+test('a reminder tapped while a piece is being coloured leaves it alone; once it is coloured, it leads to Today', async () => {
+  const view = await openPiece();
+  expect(staying()).toBe(true);
+  await land(); await rubAll();
+  expect(staying()).toBe(false);
+  await view.unmount();
+  const again = await openPiece();
+  await again.unmount(); // gone back without colouring
+  expect(staying()).toBe(false);
 });
 
 describe('a piece the phone could not save', () => {

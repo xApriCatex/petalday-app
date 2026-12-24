@@ -10,6 +10,8 @@ import { setAmerican } from '../words';
 
 jest.mock('../db', () => jest.requireActual('../db.ts'));
 jest.mock('../pro', () => jest.requireActual('../pro.ts'));
+const mockZone = { is: 'Europe/London' };
+jest.mock('../zone', () => ({ zone: () => mockZone.is }));
 console.info(`time zone of this run: ${Intl.DateTimeFormat().resolvedOptions().timeZone}`);
 
 const DAY = '2027-05-10';
@@ -75,11 +77,14 @@ describe('the plan', () => {
     setAmerican(false);
     expect(planOf({ ...year(1), settings: { ...year(1).settings, active: 'roses' } }, false, noon())[0].body).toBe('One small piece of Rose Wreaths, whenever you have a minute.');
   });
-  test('its name changes with the day, the time and the picture, and with nothing else', () => {
+  test('its name changes with the day, the time, the picture and the time zone, and with nothing else', () => {
     const id = (d: Data) => planOf(d, false, noon())[0].id;
     const a = year(1);
     expect(id({ ...a, settings: { ...a.settings, rateAsked: 1 } })).toBe(id(a));
     expect(new Set([id(a), id(year(1, addDays(DAY, -1))), id(year(1, DAY, { remind: { on: true, at: 1141 } })), id({ ...a, settings: { ...a.settings, active: 'roses' } })]).size).toBe(4);
+    const home = id(a);
+    mockZone.is = 'America/New_York';
+    try { expect(id(a)).not.toBe(home); } finally { mockZone.is = 'Europe/London'; }
   });
   // The clock changes of this PC's own time zone; run with TZ set for others (Europe/London, America/New_York, Australia/Lord_Howe).
   test('every day of a year, clock changes included, gets one reminder, in order, and none in the past', () => {
@@ -88,7 +93,9 @@ describe('the plan', () => {
       const plan = planOf(year(1, addDays(day, -1), { remind: { on: true, at } }), true, now);
       expect(plan.map(n => n.day).filter(x => x !== day)).toEqual(run(addDays(day, 1), 13));
       expect(plan.some(n => n.day === day)).toBe(momentOf({ day, at }) > now.getTime());
-      expect(plan.every((n, k) => n.at === at && momentOf(n) > (k ? momentOf(plan[k - 1]) : now.getTime()))).toBe(true);
+      // A time the clock skips that day (London 28 March 2027, 01:00 to 02:00) becomes the one it shows instead, never one that does not exist.
+      const shown = (n: { day: string }) => { const x = new Date(momentOf({ day: n.day, at })); return x.getHours() * 60 + x.getMinutes(); };
+      expect(plan.every((n, k) => n.at === shown(n) && momentOf(n) > (k ? momentOf(plan[k - 1]) : now.getTime()))).toBe(true);
     }
   });
   test('the short cuts change nothing: day by day by the rule itself, in every kind of year', () => {

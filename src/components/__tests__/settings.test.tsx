@@ -2,12 +2,15 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import Settings from '../../app/settings';
 import { blank } from '../../lib/model';
 import { confirm, notify } from '../confirm';
+import { staying } from '../stay';
+import { readBackup } from '../../lib/backup';
 import { pickText, shareText } from '../../lib/share';
 import { getData } from '../../lib/store';
 
 jest.mock('expo-router', () => ({ router: {} }));
 jest.mock('../../lib/pro', () => ({ usePro: () => ({ pro: false }) }));
 jest.mock('../../lib/share', () => ({ pickText: jest.fn(), shareText: jest.fn() }));
+jest.mock('../../lib/backup', () => { const real = jest.requireActual('../../lib/backup'); return { ...real, readBackup: jest.fn(real.readBackup) }; });
 jest.mock('../../lib/store', () => ({ getData: jest.fn(), yearUnreadable: () => false, leftOut: () => 2 }));
 jest.mock('../reminder', () => { const { Text } = jest.requireActual('react-native'); return { Reminder: () => <Text>the reminder</Text> }; }); // tested in reminder.test.tsx
 jest.mock('../confirm', () => ({ confirm: jest.fn(), notify: jest.fn() }));
@@ -49,4 +52,23 @@ test('43hs: a damaged empty year cannot be saved even if the person would agree'
   await fireEvent.press(screen.getByText('Save a backup'));
   expect(confirm).toHaveBeenCalledWith(expect.anything(), expect.stringContaining('2 saved items'), expect.anything());
   expect(shareText).toHaveBeenCalledTimes(1);
+});
+
+test('while a backup is chosen or "Replace your pictures?" is up, a tapped reminder does not close the page; answered, it does again', async () => {
+  let file!: (text: string | null) => void, answer!: (yes: boolean) => void;
+  jest.mocked(pickText).mockImplementation(() => new Promise(r => { file = r; }));
+  jest.mocked(confirm).mockImplementation(() => new Promise(r => { answer = r; }));
+  const view = await render(<Settings />);
+  expect(staying()).toBe(false);
+  await fireEvent.press(screen.getByText('Restore from a backup'));
+  expect(staying()).toBe(true);
+  jest.mocked(readBackup).mockReturnValueOnce({ next: blank(), pieces: 3 } as never);
+  await act(async () => file('a backup'));
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(staying()).toBe(true);
+  await act(async () => answer(false));
+  expect(staying()).toBe(false);
+  await fireEvent.press(screen.getByText('Restore from a backup'));
+  await view.unmount(); // gone by the back button: nothing is held any more
+  expect(staying()).toBe(false);
 });

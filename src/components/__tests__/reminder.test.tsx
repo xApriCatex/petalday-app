@@ -12,6 +12,7 @@ import { getData, replaceYear, setSetting, useNotices } from '../../lib/store';
 import { ratingMoment } from '../ask-rating';
 import { Reminder } from '../reminder';
 import { useReminderTap } from '../reminder-tap';
+import { stay } from '../stay';
 import { useBigText } from '../ui';
 
 type Slot = { id: string; day: string; at: number };
@@ -242,7 +243,7 @@ describe('the one line of truth', () => {
   });
   test('iOS kept nothing: not claimed as set, and Try again sets it', async () => {
     mockPhone.may = 'yes'; mockPhone.deaf = true; await seed(1, 1, ON);
-    await render(<Reminder />); await rest();
+    await render(<Reminder />); await rest(3000);
     expect(lines()).toEqual(["Your iPhone didn't take the reminder just now."]);
     mockPhone.deaf = false;
     await press('Try again');
@@ -329,7 +330,7 @@ describe('the quiet offer on Today', () => {
 
 describe('a tapped reminder', () => {
   const Root = () => { useReminderTap(); return null; };
-  test.each([['/settings', true], ['/look', true], ['/pictures', true], ['/privacy', true], ['/pro', true], ['/', false], ['/colour', false], ['/welcome', false]])('on %s goes to Today: %s', async (path, moves) => {
+  test.each([['/settings', true], ['/look', true], ['/pictures', true], ['/privacy', true], ['/pro', true], ['/colour', true], ['/', false], ['/welcome', false]])('on %s goes to Today: %s', async (path, moves) => {
     mockPath.now = path;
     await render(<Root />);
     await act(async () => mockPhone.tap!());
@@ -338,12 +339,23 @@ describe('a tapped reminder', () => {
   test('it goes by the page that is open now', async () => {
     mockPath.now = '/settings';
     const view = await render(<Root />);
-    mockPath.now = '/colour';
+    mockPath.now = '/welcome';
     await view.rerender(<Root />);
     await act(async () => mockPhone.tap!());
     expect(mockNav).toEqual([]);
     await view.unmount();
     expect(mockPhone.tap).toBeNull();
+  });
+  test('nobody is pulled off something half done, and it counts each one', async () => {
+    mockPath.now = '/settings';
+    await render(<Root />);
+    const [a, b] = [stay(), stay()];
+    a(); a(); // letting go twice is letting go once
+    await act(async () => mockPhone.tap!());
+    expect(mockNav).toEqual([]);
+    b();
+    await act(async () => mockPhone.tap!());
+    expect(mockNav).toEqual(['back to /']);
   });
 });
 
