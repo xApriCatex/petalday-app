@@ -1,0 +1,98 @@
+# The phone travels while Petalday is left open. Before this flow, with the app closed, run.sh put the Mac's clock, which the simulated
+# phone goes by, one hour west, and set the reminder for a time of day about ten minutes ahead of the clock in the place it goes
+# to. When the first picture below is there and the app has been left, run.sh moves the clock one hour east: the phone has arrived.
+# 1. The reminder must come at its time of day by the new clock. Held to the old one, it would come an hour later, after this gives up.
+# 2. Tapped, the app must have the new place's time: its reminder has been, so the next is tomorrow. By the old clock it would be today.
+# Near midnight, or on a Mac that is not GitHub's own, run.sh leaves this flow out and says so.
+appId: app.petalday
+name: The phone travels, and the reminder keeps its time of day
+---
+- launchApp:
+    stopApp: false
+    permissions:
+      notifications: unset
+- extendedWaitUntil:
+    visible: "Your first piece"
+    timeout: 120000
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Next: today at .*"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 16-before-the-journey
+- pressKey: Home
+- extendedWaitUntil:
+    notVisible: "Next: today at .*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*Today.s piece is ready.*"
+    timeout: 900000
+    optional: true
+- extendedWaitUntil:
+    notVisible: ".*Today.s piece is ready.*"
+    timeout: 30000
+    optional: true
+# Pulled down from the top edge; what came before may need a push upwards to show.
+- repeat:
+    times: 4
+    while:
+      notVisible: ".*Today.s piece is ready.*"
+    commands:
+      - swipe:
+          start: 25%,0%
+          end: 25%,70%
+          duration: 500
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - runFlow:
+          when:
+            notVisible: ".*Today.s piece is ready.*"
+          commands:
+            - swipe:
+                start: 50%,70%
+                end: 50%,45%
+                duration: 400
+            - waitForAnimationToEnd:
+                timeout: 5000
+- extendedWaitUntil:
+    visible: ".*Today.s piece is ready.*"
+    timeout: 30000
+- takeScreenshot: 17-came-by-the-new-clock
+- repeat:
+    times: 3
+    while:
+      notVisible: "Your first piece"
+    commands:
+      - tapOn:
+          text: ".*Today.s piece is ready.*"
+          optional: true
+      - extendedWaitUntil:
+          visible: "Your first piece"
+          timeout: 30000
+          optional: true
+# Back in another time zone the app starts its JavaScript afresh, a moment after it is in front. Nothing on the screen says
+# when: this waits 20 seconds for words that never come.
+- extendedWaitUntil:
+    visible: "No such words"
+    timeout: 20000
+    optional: true
+- extendedWaitUntil:
+    visible: "Your first piece"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Next: tomorrow at .*"
+    timeout: 60000
+- assertNotVisible: "Next: today at .*"
+- waitForAnimationToEnd
+- takeScreenshot: 18-after-the-journey
