@@ -27,3 +27,12 @@ export const longDate = (iso: string, locale?: string) =>
   fmt(iso, { day: 'numeric', month: 'long', year: 'numeric' }, `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`, locale);
 /** "March 2027" for a YYYY-MM. */
 export const monthTitle = (ym: string, locale?: string) => fmt(`${ym}-01`, { month: 'long', year: 'numeric' }, `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`, locale);
+/** "Monday 28 December", in the order this phone uses. */
+export const dayAndDate = (iso: string, locale?: string) => fmt(iso, { weekday: 'long', day: 'numeric', month: 'long' }, longDate(iso, locale), locale);
+/** Minutes after midnight as a clock shows them: "19:00" or "7:00 pm". `h24` comes from the phone (expo-localization): the
+ *  iPhone's own 24-Hour Time switch is not in the locale, which is all that Intl looks at there. */
+export function timeOfDay(at: number, h24: boolean, locale?: string): string {
+  try {
+    return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', hourCycle: h24 ? 'h23' : 'h12', numberingSystem: 'latn', timeZone: 'UTC' }).format(new Date(at * 60_000));
+  } catch { return `${pad(Math.floor(at / 60))}:${pad(at % 60)}`; }
+}

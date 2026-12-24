@@ -4,6 +4,7 @@ import type { Data } from './model';
 import type { May } from './notify-common';
 import { momentOf, planOf, type Slot } from './remind-plan';
 import { blockedBy } from './store';
+import { freeLeft } from './year';
 
 export const OFF = 'Off. Petalday sends nothing unless you turn this on.';
 export const SKIPS = "Days with no piece waiting are skipped. If you don't open Petalday for two weeks, the reminders stop until you do.";
@@ -29,12 +30,9 @@ export function remindState({ d, pro, proKnown, unread, refused, may, waiting, f
   if (unread) return { lines: [UNREAD] };
   const { remind, active } = d.settings;
   if (!remind?.on) return refused && may === 'no' ? { lines: [REFUSED], button: 'settings' } : { lines: [OFF] };
-  const day = today(now), why = blockedBy(active, day, d, pro);
-  if (why === 'finished') return { lines: [FINISHED] };
-  if (why !== null || !proKnown) {
-    // The free pieces also run out with the last one coloured today, when only tomorrow would ask for Pro.
-    if (planOf(d, true, now).length && !planOf(d, pro, now).length) return { lines: proKnown ? [USED] : [] };
-  }
+  const day = today(now);
+  if (blockedBy(active, day, d, pro) === 'finished') return { lines: [FINISHED] };
+  if (!pro && !freeLeft(d)) return { lines: proKnown ? [USED] : [] };
   if (may === 'no') return { lines: [REFUSED], button: 'settings' };
   if (may === 'ask') return { lines: [REFUSED], button: 'ask' };
   if (failed) return { lines: [NOT_SET], button: 'again' };

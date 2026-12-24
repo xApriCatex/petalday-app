@@ -1,10 +1,11 @@
-// Settings: backup (free both ways), Pro, privacy.
+// Settings: the daily reminder, backup (free both ways), Pro, privacy.
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { attempt } from '@/components/attempt';
 import { confirm, notify } from '@/components/confirm';
+import { Reminder } from '@/components/reminder';
 import { Body, Group, H2, Muted, Row, Screen } from '@/components/ui';
 import { backupName, makeBackup, readBackup } from '@/lib/backup';
 import { today } from '@/lib/dates';
@@ -65,6 +66,7 @@ export default function Settings() {
   };
   return (
     <Screen edges={['left', 'right', 'bottom']}>
+      <Reminder />
       <H2>Backup</H2>
       <Group>
         <Row label="Save a backup" onPress={() => { void save(); }} hint="A small file with every piece and day" />

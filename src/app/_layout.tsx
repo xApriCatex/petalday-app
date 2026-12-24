@@ -6,7 +6,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Notices } from '@/components/notices';
+import { useReminderTap } from '@/components/reminder-tap';
 import { startPro } from '@/lib/pro';
+import { startReminders } from '@/lib/reminders';
 import { sweepShares } from '@/lib/share';
 import { F, useC } from '@/theme';
 
@@ -16,10 +18,13 @@ export { ErrorBoundary } from '@/components/error-boundary';
 export default function RootLayout() {
   const c = useC();
   const insets = useSafeAreaInsets();
-  // Launch: Pro from the App Store (the keychain copy works offline meanwhile), and any backup copy left by a crash.
+  useReminderTap();
+  // Launch: Pro from the App Store (the keychain copy works offline meanwhile), any backup copy left by a crash, and the
+  // reminders worked out afresh (nothing is asked, and nothing set unless the person has turned them on).
   useEffect(() => {
     void startPro();
     sweepShares();
+    startReminders();
   }, []);
   const base = c.scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme = { ...base, colors: { ...base.colors, background: c.bg, card: c.bg, text: c.text, border: c.line, primary: c.accent } };
