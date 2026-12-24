@@ -5,6 +5,7 @@ import { blank, checkData, type Data, type Settings } from '../model';
 import type { PicId } from '../pictures';
 import { DAYS_AHEAD, momentOf, planOf, USUAL_AT } from '../remind-plan';
 import { FINISHED, NONE_DUE, NOT_SET, OFF, REFUSED, remindState, SKIPS, UNREAD, USED } from '../remind-words';
+import { blockedBy } from '../store';
 import { setAmerican } from '../words';
 
 jest.mock('../db', () => jest.requireActual('../db.ts'));
@@ -88,6 +89,12 @@ describe('the plan', () => {
       expect(plan.map(n => n.day).filter(x => x !== day)).toEqual(run(addDays(day, 1), 13));
       expect(plan.some(n => n.day === day)).toBe(momentOf({ day, at }) > now.getTime());
       expect(plan.every((n, k) => n.at === at && momentOf(n) > (k ? momentOf(plan[k - 1]) : now.getTime()))).toBe(true);
+    }
+  });
+  test('the short cuts change nothing: day by day by the rule itself, in every kind of year', () => {
+    for (const n of [0, 1, 5, 13, 14, 200, 363, 364, 365]) for (const late of [-20, -3, -1, 0, 1, 2, 30]) for (const pro of [true, false]) for (const h of [0, 12, 19, 23]) {
+      const d = year(n, addDays(DAY, -late)), now = noon(DAY, h, 1);
+      expect(days(d, now, pro)).toEqual(run(DAY, 14).filter(day => momentOf({ day, at: USUAL_AT }) > now.getTime() && blockedBy('trellis', day, d, pro) === null));
     }
   });
   test('42g: quick enough to work out at every change, with three whole pictures', () => {
