@@ -20,7 +20,7 @@ export default function Privacy() {
       <Body>Petalday Pro is bought through Apple. Apple handles the payment; Petalday only learns whether this Apple account owns Pro, and remembers that in the phone&apos;s keychain and in a small file in its own storage, so Pro works offline. To check, the app asks Apple&apos;s store whether this account owns Pro, and for its price, when it starts, when you come back to it and when you open the Petalday Pro page.</Body>
 
       <H2>Ratings</H2>
-      <Body>Now and then, after you have coloured some pieces, Petalday may ask Apple to show its standard rating prompt. Apple handles any rating you give; Petalday learns nothing about it.</Body>
+      <Body>After you have coloured a piece, Petalday may now and then ask Apple to show its standard rating prompt, and keeps a note on this phone that it asked. Apple handles any rating you give; Petalday learns nothing about it.</Body>
 
       <H2>Permissions</H2>
       <Body>Petalday asks for no permissions: no location, no photos, no notifications. Restoring uses the phone&apos;s own file picker, which shows Petalday only the file you choose.</Body>
@@ -28,7 +28,7 @@ export default function Privacy() {
       <H2>Deleting your data</H2>
       <Body>Deleting the app removes your pictures and settings from this phone, except a small note in the phone&apos;s keychain saying whether this phone has Pro, which can stay until the phone is reset. Files you shared elsewhere, and your phone&apos;s own backups, are not touched.</Body>
 
-      <Muted>Last updated 19 December 2026.</Muted>
+      <Muted>Last updated 24 December 2026.</Muted>
     </Screen>
   );
 }

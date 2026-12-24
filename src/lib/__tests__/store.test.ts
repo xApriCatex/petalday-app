@@ -170,3 +170,46 @@ test('a full backup on a new phone costs nothing extra', () => {
   expect(s.getData().settings).toEqual({ active: 'trellis', onboarded: true });
   expect(left(s)).toBe(12);
 });
+
+test('the first piece after an update writes down the rating requests already used, with the piece itself', () => {
+  mem[KEY] = JSON.stringify({ started: { trellis: DAY }, pieces: { 'trellis:0': DAY, 'trellis:1': DAY, 'trellis:2': DAY }, settings: { active: 'trellis', onboarded: true } });
+  const { s } = fresh();
+  s.colourPiece('trellis', 3, addDays(DAY, 5));
+  expect(saved().settings.rateAsked).toBe(1); // asked by the old version at three
+  mem = {};
+  const { s: anew } = fresh();
+  anew.colourPiece('trellis', 0, DAY);
+  expect(saved().settings.rateAsked).toBe(0);
+  anew.setSetting('rateAsked', 1);
+  anew.colourPiece('trellis', 1, addDays(DAY, 1));
+  expect(fresh().s.getData().settings.rateAsked).toBe(1);
+});
+
+test('a backup leaves the note about ratings out, and a restore never starts the requests again', () => {
+  const { makeBackup, readBackup } = require('../backup') as typeof import('../backup');
+  const { s } = fresh();
+  s.colourPiece('trellis', 0, DAY);
+  s.setSetting('rateAsked', 1);
+  const text = makeBackup(s.getData());
+  expect(text).not.toContain('rateAsked');
+  s.replaceYear(readBackup(text).next);
+  expect(fresh().s.getData().settings.rateAsked).toBe(1);
+  mem = {};
+  const { s: newPhone } = fresh();
+  newPhone.replaceYear({ started: { trellis: DAY }, pieces: Object.fromEntries([0, 1, 2, 3].map(i => [`trellis:${i}`, DAY])), settings: { active: 'trellis', onboarded: true } });
+  expect(newPhone.getData().settings.rateAsked).toBe(1);
+});
+
+test('all is well only with a year that was read whole and has no days still to come', () => {
+  const { s } = fresh();
+  s.colourPiece('trellis', 0, DAY);
+  expect(s.allWell(DAY)).toBe(true);
+  expect(s.allWell(addDays(DAY, -30))).toBe(false); // Today is offering to move days back
+  mem[KEY] = JSON.stringify({ started: { trellis: DAY }, pieces: { 'trellis:0': DAY, 'trellis:999': DAY }, settings: {} });
+  const { s: hurt } = fresh();
+  expect(hurt.allWell(DAY)).toBe(false);
+  hurt.dismissProblem();
+  expect(hurt.allWell(DAY)).toBe(true);
+  failGet = true;
+  expect(fresh().s.allWell(DAY)).toBe(false);
+});

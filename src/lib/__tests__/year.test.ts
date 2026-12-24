@@ -4,7 +4,7 @@ import { addDays, realDay } from '../dates';
 import { pieceAt } from '../hit';
 import { blank, checkData, type Data, FREE_PIECES, keyOf } from '../model';
 import { artOf, PIC_IDS, type Piece, PIECES } from '../pictures';
-import { freeLeft, nextWords, progressOf, suggested } from '../year';
+import { finishDay, freeLeft, nextWords, progressOf, suggested, tomorrowsPiece } from '../year';
 
 const START = '2027-03-01';
 const year = (n: number, start = START): Data => ({
@@ -25,6 +25,23 @@ describe('one piece a day', () => {
   test('done today means nothing waits until tomorrow', () => {
     expect(progressOf(year(1), 'trellis', START).waiting).toBe(0);
     expect(progressOf(year(1), 'trellis', addDays(START, 1)).waiting).toBe(1);
+  });
+  test("tomorrow's piece is the one suggested next, and is named only when it really comes tomorrow", () => {
+    const at = (d: Data, day: string, pro = false) => tomorrowsPiece(d, progressOf(d, 'trellis', day), day, pro);
+    expect(at(year(1), START)).toBe(1);
+    expect(at({ ...year(1), pieces: { [keyOf('trellis', 7)]: START } }, START)).toBe(0); // another piece was chosen today
+    expect(at(year(1), addDays(START, 1))).toBeNull(); // one is waiting now
+    expect(at(blank(), START)).toBeNull();
+    expect(at(year(1), addDays(START, -30))).toBeNull(); // a clock set back: not tomorrow
+    expect(at(year(365), addDays(START, 400), true)).toBeNull();
+    const last = addDays(START, FREE_PIECES - 1);
+    expect(at(year(FREE_PIECES), last)).toBeNull(); // the next one needs Pro
+    expect(at(year(FREE_PIECES), last, true)).toBe(FREE_PIECES);
+  });
+  test('the day a picture is finished is the day its last piece comes', () => {
+    expect(finishDay('2026-12-24')).toBe('2027-12-23');
+    const eve = addDays(finishDay(START), -1);
+    expect(progressOf(year(364), 'trellis', eve)).toMatchObject({ waiting: 0, next: finishDay(START) });
   });
   test('missed days wait, none is lost', () => {
     expect(progressOf(year(3), 'trellis', addDays(START, 9)).waiting).toBe(7);

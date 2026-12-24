@@ -198,6 +198,7 @@ function OnePiece({ pic, i, done, waiting, next, tomorrow, finishes, needsPro, o
 const useSt = themed(c => StyleSheet.create({
   page: { flex: 1, backgroundColor: c.bg },
   stage: { flex: 1, overflow: 'hidden' },
-  foot: { padding: S.m, gap: 10, minHeight: 130, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  // Two lines of words and a button: the picture must not shift when the words get shorter.
+  foot: { padding: S.m, gap: 10, minHeight: 142, maxWidth: 640, width: '100%', alignSelf: 'center' },
   mid: { textAlign: 'center' },
 }));
