@@ -84,7 +84,7 @@ describe('the daily reminder', () => {
     expect(came).toBeGreaterThan(at(f, /^- pressKey: Home$/));
     expect(at(f, /^- extendedWaitUntil:\n +visible: "Next: tomorrow at \.\*"\n +timeout: \d+$/)).toBeGreaterThan(came);
     expect(after('08')).toMatch(/never travelled"; FAILED=1/);
-    expect(run).toMatch(/\[ -z "\$TRAVELS" \] \|\| \{.*home_again \|\| FAILED=1; \}/);
+    expect(run).toMatch(/\[ -z "\$TRAVELS" \] \|\| \{.*mac_zone "\$HOME_ZONE" \|\| FAILED=1; \}/);
     expect(run).toMatch(/\[ "\$\{RUNNER_ENVIRONMENT:-\}" = github-hosted \] \|\| \{ echo ".*"; return 0; \}/); // nobody's own Mac
     // The reminder comes 12 minutes ahead by the new clock, an hour later by the old one: the flow gives up in between.
     expect(run).toContain('LEAD=12 TZ=$EAST arrange_reminder');

@@ -144,15 +144,10 @@ arrange_reminder() {
 # 51663022625). Two places an hour apart that never change their clocks; GitHub lends a new Mac for every run, so only there.
 WEST=Atlantic/Cape_Verde EAST=Africa/Abidjan
 HOME_ZONE="$(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')"
-mac_zone() { # and it is looked at, not believed
-  sudo -n systemsetup -settimezone "$1" >/dev/null 2>&1
-  [ "$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')" = "$1" ] || { echo "FAILED: the Mac's clock could not be set to $1"; return 1; }
-}
-# Back to the Mac's own zone; one that calls itself UTC may be known to the tool as GMT only.
-home_again() {
-  mac_zone "$HOME_ZONE" >/dev/null && return 0
-  [ "$(TZ="$HOME_ZONE" date +%z)" = +0000 ] && mac_zone GMT >/dev/null && return 0
-  echo "FAILED: the Mac's clock could not be put back to $HOME_ZONE"; return 1
+mac_zone() { # and it is looked at, not believed: the tool may complain and yet do it, a moment later
+  local SAID; SAID="$(sudo -n systemsetup -settimezone "$1" 2>&1)"
+  for _ in $(seq 1 15); do [ "$(date +%z)" = "$(TZ="$1" date +%z)" ] && return 0; sleep 1; done
+  echo "FAILED: the Mac's clock could not be set to $1. The tool said: $SAID. It is now $(date), by $(readlink /etc/localtime)"; return 1
 }
 # In the first hour of the day by the eastern clock the western one is still at yesterday; near midnight, as for flow 07.
 no_journey() {
@@ -297,13 +292,13 @@ for F in $FLOWS; do
     NOTES=""
     case "$F" in 07-*) arrange_reminder || { FAILED=1; CODE=1; break; }; note_processes & NOTES=$! ;; esac
     TRAVELS=""
-    case "$F" in 08-*) touch "$OUT/.journey"; before_journey || { home_again; FAILED=1; CODE=1; break; }; travel & TRAVELS=$! ;; esac
+    case "$F" in 08-*) touch "$OUT/.journey"; before_journey || { mac_zone "$HOME_ZONE"; FAILED=1; CODE=1; break; }; travel & TRAVELS=$! ;; esac
     maestro --device "$UDID" test "$FLOW" \
       --test-output-dir="$OUT/$F" --debug-output="$OUT/$F/debug" --flatten-debug-output \
       --format=JUNIT --output="$OUT/$F.xml" 2>&1 | tee "$OUT/$F.console"
     CODE=${PIPESTATUS[0]}  # the console is kept: a driver that never starts leaves its words only there
     [ -z "$NOTES" ] || { kill "$NOTES"; wait "$NOTES"; } 2>/dev/null
-    [ -z "$TRAVELS" ] || { { kill "$TRAVELS"; wait "$TRAVELS"; } 2>/dev/null; home_again || FAILED=1; }
+    [ -z "$TRAVELS" ] || { { kill "$TRAVELS"; wait "$TRAVELS"; } 2>/dev/null; mac_zone "$HOME_ZONE" || FAILED=1; }
     [ $CODE -ne 0 ] || break
     stood
     # Whose fault: retry_rule.py says "again" (this flow once more), "rerun" (the whole run, from a wiped phone) or "fail".
