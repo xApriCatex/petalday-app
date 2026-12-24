@@ -238,7 +238,7 @@ describe('the rubbing', () => {
 });
 
 describe('a piece the phone could not save', () => {
-  const WORDS = "It isn't saved yet. No need to rub again, just tap Try again.";
+  const WORDS = "Not saved yet. No need to rub again, just tap Try again.";
   test('rubbed enough: one message, words that say what to do, and one tap does it', async () => {
     setSetting('active', 'wreath');
     await openPiece(); await land();

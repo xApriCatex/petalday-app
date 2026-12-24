@@ -28,7 +28,7 @@ import { S, themed } from '@/theme';
 
 const BRUSH = 24; // half the brush's width, in points
 const RUB = { start: 'Rub the shape with your finger to colour it.', gaps: 'Keep rubbing, right up to the edges.', missed: 'Rub inside the outlined shape.',
-  unsaved: "It isn't saved yet. No need to rub again, just tap Try again." };
+  unsaved: "Not saved yet. No need to rub again, just tap Try again." };
 
 export default function Colour() {
   const d = useData();
