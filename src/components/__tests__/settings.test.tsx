@@ -9,6 +9,7 @@ jest.mock('expo-router', () => ({ router: {} }));
 jest.mock('../../lib/pro', () => ({ usePro: () => ({ pro: false }) }));
 jest.mock('../../lib/share', () => ({ pickText: jest.fn(), shareText: jest.fn() }));
 jest.mock('../../lib/store', () => ({ getData: jest.fn(), yearUnreadable: () => false, leftOut: () => 2 }));
+jest.mock('../reminder', () => ({ Reminder: () => null })); // tested in reminder.test.tsx
 jest.mock('../confirm', () => ({ confirm: jest.fn(), notify: jest.fn() }));
 
 beforeEach(() => {
