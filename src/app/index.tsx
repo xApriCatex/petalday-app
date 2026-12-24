@@ -11,11 +11,12 @@ import { Body, Button, Muted, Screen, Title, useBigText, useTap } from '@/compon
 import { useToday } from '@/lib/clock';
 import { longDate } from '@/lib/dates';
 import { FREE_PIECES } from '@/lib/model';
+import { USUAL_AT } from '@/lib/remind-plan';
 import { type PicId, PICTURES, PIECES } from '@/lib/pictures';
 import { usePro } from '@/lib/pro';
 import { dropRating } from '@/lib/rate';
 import { shareBytes } from '@/lib/share';
-import { futureDaysToToday, useData, yearUnreadable } from '@/lib/store';
+import { futureDaysToToday, setSetting, useData, yearUnreadable } from '@/lib/store';
 import { say } from '@/lib/words';
 import { CIRCLED, freeLeft, nextWords, progressOf, tomorrowsPiece } from '@/lib/year';
 import { errorWords } from '@/lib/error-words';
@@ -50,7 +51,11 @@ export default function Today() {
     : p.waiting === 0 ? `${p.count} of ${PIECES} coloured. ${tomorrow === null ? nextWords(p, day) : CIRCLED}`
     : p.count === 0 ? 'Colouring it starts your year. A day you miss waits for you.' : `${p.count} of ${PIECES} coloured.`;
 
-  const act = p.waiting ? <Button label={p.count ? 'Colour a piece' : 'Colour the first piece'} big onPress={() => router.push(pro || left ? '/colour' : '/pro')} /> : null;
+  const act = p.waiting ? <Button label={p.count ? 'Colour a piece' : 'Colour the first piece'} big onPress={() => router.push(pro || left ? '/colour' : '/pro')} />
+    // Done for the day: the reminder is offered here, quietly, until it has been looked at once. Not where none could be set.
+    : !d.settings.remind && !p.finished && !p.ahead && (pro || left) ? <Button label="Set a daily reminder" kind="quiet" hint="Opens Settings, where you can turn it on" onPress={() => {
+      if (attempt(() => setSetting('remind', { on: false, at: USUAL_AT }))) router.push('/settings');
+    }} /> : null;
 
   return (
     <Screen>

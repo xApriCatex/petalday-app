@@ -8,7 +8,7 @@ export default function Privacy() {
       <Body>Petalday has no account, no sign-in, no ads and no analytics. The people who make it never see what you colour.</Body>
 
       <H2>Where your pictures are kept</H2>
-      <Body>The day you started each picture, the day you coloured each piece and your settings are saved in Petalday&apos;s own storage on this phone. If your phone makes its own backup (for example iCloud Backup), that backup includes them, under your Apple account&apos;s privacy terms.</Body>
+      <Body>The day you started each picture, the day you coloured each piece and your settings (the time of the daily reminder too) are saved in Petalday&apos;s own storage on this phone. If your phone makes its own backup (for example iCloud Backup), that backup includes them, under your Apple account&apos;s privacy terms.</Body>
 
       <H2>When anything leaves the phone</H2>
       <Body>What you colour leaves only when you choose it: a picture you share or print, and a backup file you save. The one thing the app does by itself is ask Apple&apos;s store about your purchase, described below; nothing about your pictures goes with that. Shared files go wherever you pick in the share sheet. Petalday makes a temporary copy for the share sheet and deletes it when sharing ends, or at the next start if the app was closed first. A backup holds the day you started each picture, the day you coloured each piece, which picture you chose, whether you have seen the welcome page, and when the backup was saved.</Body>
@@ -23,7 +23,7 @@ export default function Privacy() {
       <Body>From your second piece on, Petalday may now and then ask Apple to show its standard rating prompt after you have coloured a piece, and keeps a note on this phone that it asked. Apple handles any rating you give; Petalday learns nothing about it.</Body>
 
       <H2>Permissions</H2>
-      <Body>Petalday asks for no permissions: no location, no photos, no notifications. Restoring uses the phone&apos;s own file picker, which shows Petalday only the file you choose.</Body>
+      <Body>Petalday asks for one permission, and only if you turn on the daily reminder: to show notifications. The reminder is set on this phone, by the phone; nothing about it is sent to us or to any server. Turn it off in Petalday&apos;s Settings or in your iPhone&apos;s Settings. Petalday asks for no location and no photos. Restoring uses the phone&apos;s own file picker, which shows Petalday only the file you choose.</Body>
 
       <H2>Deleting your data</H2>
       <Body>Deleting the app removes your pictures and settings from this phone, except a small note in the phone&apos;s keychain saying whether this phone has Pro, which can stay until the phone is reset. Files you shared elsewhere, and your phone&apos;s own backups, are not touched.</Body>
