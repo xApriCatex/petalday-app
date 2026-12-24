@@ -259,7 +259,7 @@ describe('the one line of truth', () => {
 describe('the quiet offer on Today', () => {
   const offered = () => screen.queryByLabelText('Set a daily reminder') !== null;
   /** As on a phone that never touched the setting. */
-  const untouch = () => act(async () => { delete getData().settings.remind; setSetting('onboarded', true); });
+  const untouch = () => act(async () => { delete getData().settings.remind; setSetting('rateAsked', -1); setSetting('rateAsked', 0); });
   const untouched = async (n: number, late = 0) => {
     await seed(n, late);
     await untouch();

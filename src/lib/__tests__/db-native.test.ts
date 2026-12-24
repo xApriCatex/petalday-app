@@ -73,3 +73,20 @@ test('43eg: a second damaged copy never replaces the first, and the item is coun
   b.put('piece', 'trellis:0', '2026-12-20');
   expect(b.setAside()).toBe(0);
 });
+
+test('the reminder is one row of its own, added by the first use and by nothing else; a damaged one is set aside', () => {
+  mockDb.exec("DELETE FROM item; INSERT INTO item VALUES ('picture', 'trellis', '\"2026-12-20\"'), ('piece', 'trellis:0', '\"2026-12-20\"'), ('setting', 'active', '\"trellis\"'), ('setting', 'rateAsked', '0')");
+  const rows = () => mockDb.prepare('SELECT kind, id, json FROM item ORDER BY kind, id').all().map((r: object) => Object.values(r).join(' '));
+  const before = rows();
+  const a = launch();
+  expect(a.loadAll().settings).not.toHaveProperty('remind'); // from 1.1.0: opened, and nothing is written
+  expect(rows()).toEqual(before);
+  a.put('setting', 'remind', { on: true, at: 485 });
+  expect(rows().filter((r: string) => !before.includes(r))).toEqual(['setting remind {"on":true,"at":485}']);
+  expect(launch().loadAll().settings.remind).toEqual({ on: true, at: 485 });
+  mockDb.exec(`UPDATE item SET json = '{"on":true,"at":1440}' WHERE id = 'remind'`);
+  const b = launch();
+  expect(b.loadAll().settings).not.toHaveProperty('remind');
+  expect(b.loadProblem()).toBe(1);
+  expect(b.loadAll().pieces).toEqual({ 'trellis:0': '2026-12-20' });
+});
