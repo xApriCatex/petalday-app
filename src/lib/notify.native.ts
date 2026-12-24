@@ -15,7 +15,7 @@ Notifications.setNotificationHandler({
 function mayOf({ ios, granted, canAskAgain }: Notifications.NotificationPermissionsStatus): May {
   if (!ios) return granted ? 'yes' : canAskAgain ? 'ask' : 'no';
   // `granted` is only true for "authorized"; the two lesser rights of iOS (provisional, ephemeral) show notices too.
-  const S = Notifications.IosAuthorizationStatus;
+  const S = Notifications.IosAuthorizationStatus; // eslint-disable-line import/namespace -- it is there; the linter can't read how the package writes it
   if (ios.status === S.NOT_DETERMINED) return 'ask';
   if (ios.status === S.DENIED) return 'no';
   // Allowed, but with every place a notice could show switched off in the iPhone's Settings, comes to the same as refused.
