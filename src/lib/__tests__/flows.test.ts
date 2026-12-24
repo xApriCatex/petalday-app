@@ -71,6 +71,9 @@ describe('the daily reminder', () => {
     expect(seen).toBeGreaterThan(at(f, /^- pressKey: Home$/));
     expect(steps(f).slice(seen).join('\n')).toMatch(/- extendedWaitUntil:\n {4}visible: "Your first piece"\n {4}timeout: 30000\n- assertNotVisible: "Daily reminder"/);
     expect(run).toMatch(/case "\$F" in 07-\*\) arrange_reminder \|\| \{ FAILED=1/);
+    // Started afresh by iOS it would open on Today anyway: the run says which of the two it saw.
+    expect(run).toMatch(/note_processes & NOTES=\$!/);
+    expect(after('07')).toContain('moved_or_restarted');
   });
   test('left out near midnight, it is reported as not run, never as passed', () => {
     expect(run).toMatch(/too_late_today; then\n\s+NOT_RUN="\$F"\n\s+echo "NOT RUN: /);
