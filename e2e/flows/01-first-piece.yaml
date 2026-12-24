@@ -8,6 +8,8 @@ name: First run colours the first piece
 ---
 - launchApp:
     stopApp: false
+    permissions:
+      notifications: unset
 - extendedWaitUntil:
     visible: "One small piece a day.*"
     timeout: 120000

@@ -4,6 +4,8 @@ name: Share the picture so far
 ---
 - launchApp:
     stopApp: false
+    permissions:
+      notifications: unset
 - extendedWaitUntil:
     visible: "Done for today"
     timeout: 60000

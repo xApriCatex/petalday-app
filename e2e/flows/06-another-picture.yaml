@@ -5,6 +5,8 @@ name: Start another picture
 ---
 - launchApp:
     stopApp: false
+    permissions:
+      notifications: unset
 - extendedWaitUntil:
     visible: "Done for today"
     timeout: 120000

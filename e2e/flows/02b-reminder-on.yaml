@@ -1,0 +1,40 @@
+# The day is done, so Today offers the daily reminder. It is turned on in Settings, where iOS's own question must come up: the
+# robot tool would otherwise answer that question by itself (its default is to allow everything), so every flow says "unset".
+# run.sh then reads the saved setting, and checks before this flow that an update brought none by itself.
+appId: app.petalday
+name: The daily reminder is turned on
+---
+- launchApp:
+    stopApp: false
+    permissions:
+      notifications: unset
+- extendedWaitUntil:
+    visible: "Done for today"
+    timeout: 120000
+- extendedWaitUntil:
+    visible: "Set a daily reminder"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 06b-offer
+- tapOn: "Set a daily reminder"
+- extendedWaitUntil:
+    visible: "Off. Petalday sends nothing unless you turn this on."
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn:
+    id: "remind-switch"
+    retryTapIfNoChange: false
+# Apple's own window: up to a minute and more on a slow Mac.
+- extendedWaitUntil:
+    visible: "Allow"
+    timeout: 90000
+- waitForAnimationToEnd
+- takeScreenshot: 06c-question
+- tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "Next: tomorrow at .*"
+    timeout: 60000
+- assertVisible: "Days with no piece waiting are skipped.*"
+- assertVisible: "Time"
+- waitForAnimationToEnd
+- takeScreenshot: 06d-reminder-on

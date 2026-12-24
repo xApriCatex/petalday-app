@@ -1,0 +1,34 @@
+# Closed and opened again: the offer is gone from Today, and Settings still says when the next reminder comes, as iOS has it.
+# Then it is turned off. run.sh reads the saved setting.
+appId: app.petalday
+name: The daily reminder survives a restart and is turned off
+---
+- launchApp:
+    stopApp: false
+    permissions:
+      notifications: unset
+- extendedWaitUntil:
+    visible: "Done for today"
+    timeout: 120000
+- waitForAnimationToEnd
+- assertNotVisible: "Set a daily reminder"
+- takeScreenshot: 06e-offer-gone
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Next: tomorrow at .*"
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn:
+    id: "remind-switch"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "Off. Petalday sends nothing unless you turn this on."
+    timeout: 15000
+- assertNotVisible: "Next: .*"
+- waitForAnimationToEnd
+- takeScreenshot: 06f-reminder-off

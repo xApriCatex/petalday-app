@@ -4,6 +4,8 @@ name: The pictures open
 ---
 - launchApp:
     stopApp: false
+    permissions:
+      notifications: unset
 - extendedWaitUntil:
     visible: "Done for today"
     timeout: 120000
