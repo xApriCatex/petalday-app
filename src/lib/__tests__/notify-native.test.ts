@@ -5,14 +5,12 @@ import { join } from 'path';
 import { askMay, cancel, clearShown, may, onTap, pending, set } from '../notify.native';
 
 type Trigger = Record<string, unknown> & { type: string };
-const mockIos = {
-  status: 0, alert: true as boolean | null, lock: true as boolean | null, centre: true as boolean | null,
-  asked: [] as unknown[], list: new Map<string, { content: unknown; trigger: Trigger }>(), cleared: 0, handler: null as null | ((e: object) => void),
-  handled: [] as unknown[], tap: null as null | ((r: object) => void), push: [] as string[],
-};
-const ios = mockIos;
+type Hear = (e: object) => void;
+type Ios = { status: number; alert: boolean | null; lock: boolean | null; centre: boolean | null; asked: unknown[]; list: Map<string, { content: unknown; trigger: Trigger }>;
+  cleared: number; handler: Hear | null; handled: unknown[]; tap: Hear | null; push: string[] };
 jest.mock('expo', () => {
   const real = jest.requireActual('expo');
+  const mockIos: Ios = { status: 0, alert: true, lock: true, centre: true, asked: [], list: new Map(), cleared: 0, handler: null, handled: [], tap: null, push: [] };
   const answer = () => ({ status: mockIos.status === 2 ? 'granted' : mockIos.status === 1 ? 'denied' : 'undetermined', granted: mockIos.status === 2, canAskAgain: mockIos.status !== 1, expires: 'never',
     ios: { status: mockIos.status, allowsAlert: mockIos.alert, allowsDisplayOnLockScreen: mockIos.lock, allowsDisplayInNotificationCenter: mockIos.centre } });
   const modules: Record<string, object> = {
@@ -25,15 +23,17 @@ jest.mock('expo', () => {
     },
     ExpoNotificationPresenter: { dismissAllNotificationsAsync: async () => { mockIos.cleared++; } },
     ExpoNotificationsHandlerModule: {
-      addListener: (name: string, f: (e: object) => void) => { if (name === 'onHandleNotification') mockIos.handler = f; return { remove() {} }; },
+      addListener: (name: string, f: Hear) => { if (name === 'onHandleNotification') mockIos.handler = f; return { remove() {} }; },
       handleNotificationAsync: async (id: string, how: unknown) => { mockIos.handled.push([id, how]); },
     },
-    ExpoNotificationsEmitter: { addListener: (_: string, f: (r: object) => void) => { mockIos.tap = f; return { remove: () => { mockIos.tap = null; } }; } },
+    ExpoNotificationsEmitter: { addListener: (_: string, f: Hear) => { mockIos.tap = f; return { remove: () => { mockIos.tap = null; } }; } },
     ExpoPushTokenManager: { addListener: () => ({ remove() {} }), getDevicePushTokenAsync: async () => { mockIos.push.push('registered'); return 'x'; } },
     NotificationsServerRegistrationModule: { getRegistrationInfoAsync: async () => null, getInstallationIdAsync: async () => { mockIos.push.push('id'); return 'x'; }, setRegistrationInfoAsync: async () => { mockIos.push.push('info'); } },
   };
-  return { ...real, requireNativeModule: (name: string) => modules[name] ?? real.requireNativeModule(name) };
+  return { ...real, mockIos, requireNativeModule: (name: string) => modules[name] ?? real.requireNativeModule(name) };
 });
+// The pretend iPhone itself; made inside the mock, because the package speaks to it while it loads.
+const ios = jest.requireMock<{ mockIos: Ios }>('expo').mockIos;
 
 const one = { id: 'piece-2027-02-03-1145-trellis', day: '2027-02-03', at: 1145, title: "Today's piece is ready", body: 'One small piece of Trellis, whenever you have a minute.' };
 
