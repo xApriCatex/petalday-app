@@ -55,6 +55,9 @@ export function isPro() {
   return state.status === 'owned';
 }
 
+/** False until it is known whether this phone has Pro: the first moments after opening, longer without a connection. */
+export const proSettled = () => state.status !== 'checking';
+
 
 /** Pro is on. Resolves true once at least one copy on this phone holds it. */
 function grant() {

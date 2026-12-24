@@ -9,7 +9,11 @@ export type Settings = {
   used?: number;
   /** How many of the rating requests are used up (lib/rate.ts). Not in a backup; not set before 1.1.0. */
   rateAsked?: number;
+  /** The daily reminder. Not set until it was first touched (none before 1.2.0). This phone's own: not in a backup. */
+  remind?: Remind;
 };
+/** On or off, and its time in minutes after local midnight (0 to 1439). */
+export type Remind = { on: boolean; at: number };
 export type Data = {
   /** The day each picture was started. */
   started: Partial<Record<PicId, string>>;
@@ -34,6 +38,11 @@ export function parseKey(k: string): { pic: PicId; i: number } | null {
 type Raw = { started?: unknown; pieces?: unknown; settings?: unknown };
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
 
+function isRemind(v: unknown): v is Remind {
+  const r = obj(v);
+  return typeof r.on === 'boolean' && Number.isInteger(r.at) && (r.at as number) >= 0 && (r.at as number) < 24 * 60;
+}
+
 /** Keeps only what makes sense, and counts the rest (a damaged file) so the app can say so. */
 export function checkData(raw: Raw): { data: Data; bad: number } {
   const data = blank();
@@ -51,5 +60,6 @@ export function checkData(raw: Raw): { data: Data; bad: number } {
   if (typeof s.onboarded === 'boolean') data.settings.onboarded = s.onboarded; else if (s.onboarded !== undefined) bad++;
   if (Number.isSafeInteger(s.used) && (s.used as number) >= 0) data.settings.used = s.used as number; else if (s.used !== undefined) bad++;
   if (Number.isSafeInteger(s.rateAsked) && (s.rateAsked as number) >= 0) data.settings.rateAsked = s.rateAsked as number; else if (s.rateAsked !== undefined) bad++;
+  if (isRemind(s.remind)) data.settings.remind = { on: s.remind.on, at: s.remind.at }; else if (s.remind !== undefined) bad++;
   return { data, bad };
 }

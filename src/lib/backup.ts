@@ -8,6 +8,7 @@ export const backupName = (todayIso: string) => `petalday-${todayIso}.json`;
 export function makeBackup(d: Data, now = Date.now()) {
   const settings = { ...d.settings };
   delete settings.rateAsked; // this phone's own note, nothing of the person's year
+  delete settings.remind; // and its own reminder
   return JSON.stringify({ kind: BACKUP_KIND, version: 1, savedAt: now, ...d, settings });
 }
 

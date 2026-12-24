@@ -35,6 +35,9 @@ export function isPro() {
   return state.status === 'owned';
 }
 
+/** False until it is known whether this phone has Pro. */
+export const proSettled = () => state.status !== 'checking';
+
 export async function startPro() {}
 export async function loadPrice() {}
 export async function refresh() {}

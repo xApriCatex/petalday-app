@@ -131,6 +131,8 @@ export function replaceYear(backup: Data) {
   delete settings.rateAsked;
   const asked = Math.max(asksUsed(data), asksUsed({ ...backup, settings }));
   if (asked) settings.rateAsked = asked; // a restore never starts the rating requests again
+  delete settings.remind;
+  if (data.settings.remind) settings.remind = data.settings.remind; // the reminder is this phone's own, whatever the file holds
   const next: Data = { ...backup, settings };
   store(() => db.replaceAll(next));
   setNotice({ problem: 0 }); // what could not be read has been replaced
