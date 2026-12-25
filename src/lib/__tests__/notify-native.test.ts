@@ -104,10 +104,11 @@ describe('plugins/reminders-travel.js: a reminder keeps its time of day in anoth
   type Mod = (c: object) => Promise<object>;
   const plugin = jest.requireActual(join(root, 'plugins/reminders-travel.js')) as ((c: object) => { mods: { ios: { dangerous: Mod } } }) & { follow: (s: string) => string; FILE: string };
   const real = () => readFileSync(join(root, 'node_modules/expo-notifications', plugin.FILE), 'utf8');
-  const LINES = /calendar = Calendar\.init\(identifier: \.iso8601\)\n {4}dateComponents\.calendar\?\.timeZone = TimeZone\.autoupdatingCurrent /g;
+  const LINES = /^ {4}if calendarTrigger\.timezone != nil \|\| Calendar\.current\.identifier != \.gregorian \{ .*\n {6}dateComponents\.calendar = Calendar\.init\(identifier: \.iso8601\)\n {4}\}\n {4}if let timeZone = calendarTrigger\.timezone \{$/gm;
   test('the installed package takes the change, once, and a second time changes nothing', () => {
     const once = plugin.follow(real());
     expect(once.match(LINES)).toHaveLength(1);
+    expect(once.match(/dateComponents\.calendar = /g)).toHaveLength(1); // no other line gives it one
     expect(plugin.follow(once)).toBe(once);
     expect(plugin.follow(real().replace(/\n/g, '\r\n'))).toBe(once);
   });
@@ -120,7 +121,7 @@ describe('plugins/reminders-travel.js: a reminder keeps its time of day in anoth
       const pkg = join(app, 'node_modules/expo-notifications'), file = join(pkg, plugin.FILE);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(join(pkg, 'package.json'), '{"name":"expo-notifications","version":"0.0.0"}');
-      writeFileSync(file, 'x\n    dateComponents.calendar = Calendar.init(identifier: .iso8601)\ny\n');
+      writeFileSync(file, real());
       await plugin({ name: 'x', slug: 'x' }).mods.ios.dangerous({ modRequest: { projectRoot: app, nextMod: (c: object) => c } });
       expect(readFileSync(file, 'utf8').match(LINES)).toHaveLength(1);
     } finally { rmSync(app, { recursive: true, force: true }); }
