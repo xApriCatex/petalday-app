@@ -33,17 +33,14 @@ name: The phone travels, and the reminder keeps its time of day
     visible: ".*Today.s piece is ready.*"
     timeout: 900000
     optional: true
-# The banner goes after about five seconds, but one look can miss it while it is still there (run 51711197577: taken for gone, then
-# for already in the list, so the list was never pulled down). So nothing is asked for 15 seconds: these words never come.
-- extendedWaitUntil:
-    visible: "No such words"
-    timeout: 15000
-    optional: true
-# Pulled down from the top edge; what came before may need a push upwards to show.
+# The list of waiting notices is pulled down from the top edge until the big clock behind it shows. Looking for the notice itself will not
+# do: the banner is still up and says the same (run 51728216401), and a wait here is no help, as the robot counts it from its last
+# touch, minutes ago. In the list the notice may need a push upwards to show.
 - repeat:
-    times: 4
+    times: 6
     while:
-      notVisible: ".*Today.s piece is ready.*"
+      notVisible:
+        id: "lockscreen-date-view"
     commands:
       - swipe:
           start: 25%,0%
@@ -51,16 +48,21 @@ name: The phone travels, and the reminder keeps its time of day
           duration: 500
       - waitForAnimationToEnd:
           timeout: 5000
-      - runFlow:
-          when:
-            notVisible: ".*Today.s piece is ready.*"
-          commands:
-            - swipe:
-                start: 50%,70%
-                end: 50%,45%
-                duration: 400
-            - waitForAnimationToEnd:
-                timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: "lockscreen-date-view"
+    timeout: 30000
+- repeat:
+    times: 3
+    while:
+      notVisible: ".*Today.s piece is ready.*"
+    commands:
+      - swipe:
+          start: 50%,70%
+          end: 50%,45%
+          duration: 400
+      - waitForAnimationToEnd:
+          timeout: 5000
 - extendedWaitUntil:
     visible: ".*Today.s piece is ready.*"
     timeout: 30000
