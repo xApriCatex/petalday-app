@@ -50,6 +50,15 @@ describe('the daily reminder', () => {
   const after = (n: string) => new RegExp(`^ {4}${n}-\\*\\)([\\s\\S]*?);;$`, 'm').exec(run)![1];
   const steps = (f: string) => [...read(f).matchAll(/^- .*(?:\n +.*)*/gm)].map(m => m[0]);
   const at = (f: string, what: RegExp) => { const i = steps(f).findIndex(s => what.test(s)); expect([f, String(what), i]).not.toEqual([f, String(what), -1]); return i; };
+  test('the phone is proven to take notices from a bare test app before Petalday is put on it', () => {
+    const proof = run.search(/^bash "\$HERE\/takes_notices\.sh" "\$UDID" \|\| \{ echo "ROBOT RUN FAILED"; exit 1; \}$/m);
+    expect(proof).toBeGreaterThan(run.indexOf('simctl bootstatus "$UDID"'));
+    expect(run.indexOf('xcrun simctl install "$UDID"')).toBeGreaterThan(proof);
+    const prove = readFileSync(join(dir, '../takes_notices.sh'), 'utf8');
+    expect(prove.match(/exit 0/g)).toHaveLength(1);
+    expect(prove).toMatch(/grep -q "NOTICE TAKEN" "\$WORK\/said\.txt"; then\n[^\n]*uninstall[^\n]*\n[^\n]*\n\s+exit 0/);
+    expect(prove).toMatch(/exit 1\n$/);
+  });
   test('iOS’s own question must come up after the switch and nowhere else, and is answered with Allow', () => {
     const f = '02b-reminder-on.yaml';
     const asked = at(f, /extendedWaitUntil:\n +visible: "Allow"\n +timeout: 90000$/); // required: no `optional`

@@ -49,13 +49,10 @@ PREFS="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferen
 for K in KeyboardAutocorrection KeyboardCheckSpelling KeyboardPrediction KeyboardShowPredictionBar KeyboardInlinePredictions; do
   defaults write "$PREFS" "$K" -bool NO
 done
-# Started twice. After the very first start of a new or wiped simulator with iOS 27, iOS says notices are allowed and then refuses
-# every one ("Source is not authorized", UNErrorDomain 2003), for any app, until the phone is started again (run 51684722595).
-for START in 1 2; do
-  xcrun simctl boot "$UDID" 2>/dev/null || true
-  xcrun simctl bootstatus "$UDID" -b | tail -2
-  [ $START = 2 ] || xcrun simctl shutdown "$UDID"
-done
+xcrun simctl boot "$UDID" 2>/dev/null || true
+xcrun simctl bootstatus "$UDID" -b | tail -2
+# A new phone may refuse every app's notices until it is started again: proven on a bare test app before Petalday is judged.
+bash "$HERE/takes_notices.sh" "$UDID" || { echo "ROBOT RUN FAILED"; exit 1; }
 # Upgrade run (APP-CHECKLIST 43ez, 43gp; added by App Pipeline tools/add_upgrade_run.py): with E2E_OLD_APP set, the
 # version live on the store runs the flows before E2E_SWITCH_BEFORE, then the app under test is installed over it with
 # its data kept, as an App Store update does; after the first flow on the new build every row the old version saved
