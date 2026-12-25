@@ -2,7 +2,7 @@
 # phone goes by, one hour west, and set the reminder for a time of day about ten minutes ahead of the clock in the place it goes
 # to. When the first picture below is there and the app has been left, run.sh moves the clock one hour east: the phone has arrived.
 # 1. The reminder must come at its time of day by the new clock. Held to the old one, it would come an hour later, after this gives up.
-# 2. Tapped, the app must have the new place's time: its reminder has been, so the next is tomorrow. By the old clock it would be today.
+# 2. Opened from there, the app must have the new place's time: its reminder has been, so the next is tomorrow. By the old clock it would be today.
 # Near midnight, or on a Mac that is not GitHub's own, run.sh leaves this flow out and says so.
 appId: app.petalday
 name: The phone travels, and the reminder keeps its time of day
@@ -63,13 +63,23 @@ name: The phone travels, and the reminder keeps its time of day
     visible: ".*Today.s piece is ready.*"
     timeout: 30000
 - takeScreenshot: 17-came-by-the-new-clock
+# Among the waiting notices a tap only makes the notice nod to the side (run 51696880746: "Hinting side swipe instead of executing
+# action"): it is opened by pushing it to the right, or by the Open button that this uncovers.
 - repeat:
     times: 3
     while:
       notVisible: "Your first piece"
     commands:
+      - swipe:
+          from:
+            text: ".*Today.s piece is ready.*"
+          direction: RIGHT
+          duration: 500
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 5000
       - tapOn:
-          text: ".*Today.s piece is ready.*"
+          text: "Open"
           optional: true
       - extendedWaitUntil:
           visible: "Your first piece"

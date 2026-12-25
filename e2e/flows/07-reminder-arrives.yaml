@@ -1,8 +1,8 @@
 # A reminder really comes. Before this flow, with the app closed, run.sh chose a picture that is not started (so a piece is
 # waiting today) and set the reminder for 8 to 9 minutes ahead in the app's own database. The app is opened, which hands the
 # reminder to iOS, left open on Settings, and the phone goes to its home screen. The banner stays about five seconds, too short to
-# be tapped for certain, so it is only photographed; the reminder is tapped in Notification Centre, where it stays.
-# Tapped, it must lead to Today, away from Settings. Near midnight run.sh leaves this flow out and says so.
+# be tapped for certain, so it is only photographed; the reminder is opened from Notification Centre, where it stays.
+# Opened, it must lead to Today, away from Settings. Near midnight run.sh leaves this flow out and says so.
 appId: app.petalday
 name: The reminder arrives and opens Today
 ---
@@ -67,13 +67,23 @@ name: The reminder arrives and opens Today
     visible: ".*Today.s piece is ready.*"
     timeout: 30000
 - takeScreenshot: 14-reminder-came
+# Among the waiting notices a tap only makes the notice nod to the side (run 51696880746: "Hinting side swipe instead of executing
+# action"): it is opened by pushing it to the right, or by the Open button that this uncovers.
 - repeat:
     times: 3
     while:
       notVisible: "Your first piece"
     commands:
+      - swipe:
+          from:
+            text: ".*Today.s piece is ready.*"
+          direction: RIGHT
+          duration: 500
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 5000
       - tapOn:
-          text: ".*Today.s piece is ready.*"
+          text: "Open"
           optional: true
       - extendedWaitUntil:
           visible: "Your first piece"
