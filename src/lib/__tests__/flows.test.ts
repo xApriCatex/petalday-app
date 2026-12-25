@@ -92,6 +92,7 @@ describe('the daily reminder', () => {
     const came = steps(f).findIndex(s => /Today\.s piece is ready/.test(s) && /^- extendedWaitUntil:\n +visible/.test(s) && !/optional/.test(s));
     expect(came).toBeGreaterThan(at(f, /^- pressKey: Home$/));
     expect(at(f, /^- extendedWaitUntil:\n +visible: "Next: tomorrow at \.\*"\n +timeout: \d+$/)).toBeGreaterThan(came);
+    expect(run).toMatch(/mac_zone \$EAST && xcrun simctl spawn "\$UDID" notifyutil -p SignificantTimeChangeNotification && date /); // or iOS never looks again
     expect(after('08')).toMatch(/never travelled"; FAILED=1/);
     expect(run).toMatch(/\[ -z "\$TRAVELS" \] \|\| \{.*mac_zone "\$HOME_ZONE" \|\| FAILED=1; \}/);
     expect(run).toMatch(/\[ "\$\{RUNNER_ENVIRONMENT:-\}" = github-hosted \] \|\| \{ echo ".*"; return 0; \}/); // nobody's own Mac

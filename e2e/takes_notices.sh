@@ -35,11 +35,18 @@ codesign -f -s - "$WORK/Notices.app" 2>/dev/null || { echo "FAILED: the test app
 
 for TRY in 1 2 3 4; do
   xcrun simctl install "$UDID" "$WORK/Notices.app" || { echo "FAILED: the test app for notices could not be installed"; exit 1; }
-  # 7 minutes: the first answer has taken 1 min 42 s, and the app itself over a minute to open.
-  xcrun simctl launch --terminate-running-process --console "$UDID" $ID >"$WORK/said.txt" 2>&1 & L=$!
-  for _ in $(seq 1 "${NOTICE_WAIT:-420}"); do kill -0 $L 2>/dev/null || break; sleep 1; done
-  kill $L 2>/dev/null; wait $L 2>/dev/null
-  xcrun simctl terminate "$UDID" $ID >/dev/null 2>&1
+  # Up to 8 minutes a start: the first answer has taken 1 min 42 s, and the app itself over a minute to open. Just after a start
+  # iOS also closes the app before it has its answer (run 51718937264): then it is opened again, not the phone started again.
+  END=$((SECONDS + ${NOTICE_WAIT:-480}))
+  while [ $SECONDS -lt $END ]; do
+    xcrun simctl launch --terminate-running-process --console "$UDID" $ID >"$WORK/said.txt" 2>&1 & L=$!
+    while kill -0 $L 2>/dev/null && [ $SECONDS -lt $END ]; do sleep 1; done
+    kill $L 2>/dev/null; wait $L 2>/dev/null
+    xcrun simctl terminate "$UDID" $ID >/dev/null 2>&1
+    grep -qE "NOTICE (TAKEN|REFUSED)" "$WORK/said.txt" && break
+    echo "$(date +%H:%M:%S) Start $TRY: the test app gave no answer. The last lines: $(tail -3 "$WORK/said.txt" | tr '\n' '|' | cut -c1-260)"
+    sleep 5
+  done
   if grep -q "NOTICE TAKEN" "$WORK/said.txt"; then
     xcrun simctl uninstall "$UDID" $ID
     echo "$(date +%H:%M:%S) The simulated iPhone takes notices (start $TRY)"

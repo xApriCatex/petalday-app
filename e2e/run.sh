@@ -169,7 +169,9 @@ before_journey() {
 travel() {
   until [ -n "$(find "$OUT" -name '16-before-the-journey.png' -newer "$OUT/.journey" 2>/dev/null | head -1)" ]; do sleep 2; done
   sleep 20
-  mac_zone $EAST && date '+%H:%M:%S %Z' >"$OUT/08-arrived.txt"
+  # Some of iOS hears of the new time zone from the Mac, its notice service does not: that goes by "the time has changed", which the
+  # simulated phone's clock never says (run 51696880746: the reminder kept its old moment). So it is said here.
+  mac_zone $EAST && xcrun simctl spawn "$UDID" notifyutil -p SignificantTimeChangeNotification && date '+%H:%M:%S %Z' >"$OUT/08-arrived.txt"
 }
 
 # Which processes the app ran in during flow 07. If iOS closed it in the wait, the tap starts it afresh, and that opens on Today by
