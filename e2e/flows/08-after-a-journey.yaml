@@ -33,9 +33,11 @@ name: The phone travels, and the reminder keeps its time of day
     visible: ".*Today.s piece is ready.*"
     timeout: 900000
     optional: true
+# The banner goes after about five seconds, but one look can miss it while it is still there (run 51711197577: taken for gone, then
+# for already in the list, so the list was never pulled down). So nothing is asked for 15 seconds: these words never come.
 - extendedWaitUntil:
-    notVisible: ".*Today.s piece is ready.*"
-    timeout: 30000
+    visible: "No such words"
+    timeout: 15000
     optional: true
 # Pulled down from the top edge; what came before may need a push upwards to show.
 - repeat:
